@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#123448">
+<title>Armada 1588</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an admiralty sea chart on the table: calm, exact, every odd spelled out.
+   IDEA: a 1588 chart of the Narrow Seas with model galleons pushed across it, day by day.
+   PICTURE: the Channel coast traced from real coordinates, hex grid on the sea, ships with Burgundy and St George crosses.
+   COLOUR and TYPE: Channel blue, chart parchment, Spanish gold, English red; Cinzel titles, Source Sans 3 text.
+   LAYOUT: chart fills the screen; on a PC orders sit in a right column, on a phone below the chart. */
+:root{--sea:#1d5675;--deep:#123448;--paper:#fbf6ea;--ink:#1b1410;--soft:#6c5b48;--line:#e3d6bb;--gold:#e2b23b;--goldd:#a37c14;--red:#c8102e;--team:#1d4e6b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--deep);color:var(--ink);font:16px/1.45 "Source Sans 3",system-ui,-apple-system,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;margin:0;line-height:1.1;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{min-height:46px;border:0;border-radius:12px;background:var(--team);color:#fff;font-weight:700;padding:6px 14px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.35;cursor:not-allowed}button.alt{background:#fff;color:var(--team);border:2px solid var(--team)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{min-height:46px;font-size:16px;border-radius:10px;border:1px solid #c9b48a;padding:6px 10px;background:#fff;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:6;background:var(--deep);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;border-bottom:2px solid var(--gold)}
+.top h1{font-size:20px;color:var(--gold)}.top .r{display:flex;align-items:center;gap:10px;font-size:14px}
+.top button{min-height:36px;font-size:13px;background:transparent;border:1px solid rgba(255,255,255,.5)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.wrap{grid-template-columns:minmax(0,1fr) 370px;height:calc(100vh - 54px)}.side{overflow-y:auto}}
+.chart{position:relative;background:var(--sea);overflow:hidden;touch-action:none;height:56vh}
+@media(min-width:900px){.chart{height:100%}}
+.chart>svg{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.zoom button{min-height:40px;width:40px;padding:0;border-radius:10px;background:rgba(251,246,234,.95);color:#1d4e6b;font-size:20px}
+.confirm{position:absolute;left:8px;right:58px;bottom:8px;display:flex;gap:8px;z-index:2}.confirm button{flex:1}
+.side{background:#efe6d2;padding:10px}
+.card{background:var(--paper);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.card h3{font-size:17px;margin-bottom:6px}
+.turn{border-radius:12px;padding:10px 12px;color:#fff;margin-bottom:10px;font-weight:700;font-size:17px}.turn small{display:block;font-weight:400;font-size:14px;opacity:.92}
+.stat{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:15px}
+.atk{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px;background:#fff}
+.atk .r{display:flex;justify-content:space-between;gap:8px;align-items:center}.pct{font-size:22px;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:38px;font-size:14px;padding:4px 10px;background:#fff;color:var(--ink);border:2px solid var(--line)}
+.chips button.sel{border-color:var(--team);box-shadow:0 0 0 2px var(--team)}.chips button.done{opacity:.5}
+.cardrow{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px;background:#fff}
+.help{font-size:14px;color:var(--soft)}
+.track{font-size:14px;margin:6px 0}.track .l{display:flex;justify-content:space-between;gap:6px}
+.bar{position:relative;height:11px;border-radius:6px;background:#e6dac0;margin-top:3px;overflow:hidden}.bar i{position:absolute;inset:0 auto 0 0}.bar u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#1b1410}
+.boxes{display:flex;gap:3px;margin-top:3px}.boxes i{flex:1;height:11px;border-radius:3px;background:#e6dac0}.boxes i.on{background:var(--gold)}.boxes i.mark{outline:2px solid #1b1410;outline-offset:-1px}
+.log div{font-size:13.5px;padding:5px 8px;border-radius:6px;background:#f3ecdc;margin-top:4px}.log .danger{background:#f7dcdf}.log .good{background:#dcefe2}.log .event{background:#efe2c3;font-style:italic}
+.endbtn{width:100%;font-size:18px;min-height:54px;margin-bottom:10px}
+.windrow{display:flex;gap:10px;align-items:center}
+.dice{position:absolute;left:50%;top:10px;transform:translate(-50%,-24px);background:rgba(251,246,234,.97);border-radius:14px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.4);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;width:max-content;max-width:94%;text-align:center;z-index:3}
+.dice.on{opacity:1;transform:translate(-50%,0)}.dice h3{font-size:16px}.dice .row{display:flex;gap:5px;justify-content:center;align-items:center;margin:5px 0;flex-wrap:wrap;font-size:13px}
+.die{width:30px;height:30px;border-radius:7px;background:#fff;border:2px solid #bbb;display:grid;place-items:center;font:800 17px "Source Sans 3",sans-serif;color:#999}
+.die.e{background:var(--red);border-color:#8a0a1e;color:#fff}.die.s{background:var(--gold);border-color:var(--goldd);color:#1b1410}
+.banner{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);background:rgba(27,20,16,.92);color:#fbe9b7;border:2px solid var(--gold);border-radius:12px;padding:8px 18px;font:700 18px/1.25 Cinzel,serif;text-align:center;width:max-content;max-width:90%;opacity:0;transition:opacity .4s;pointer-events:none;z-index:3}
+.banner.on{opacity:1}.banner small{display:block;font:400 14px "Source Sans 3",sans-serif;color:#f3e7c8}
+.ov{position:fixed;inset:0;z-index:10;background:rgba(8,24,34,.9);display:grid;place-items:center;padding:16px;overflow-y:auto}
+.ov[hidden]{display:none}
+.sheet{background:var(--paper);border-radius:16px;width:100%;max-width:760px;padding:clamp(16px,3vw,28px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.sheet h2{font-size:clamp(26px,5vw,40px);color:#1d4e6b;margin-bottom:6px}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.modes button{text-align:left;min-height:76px;background:#fff;color:var(--ink);border:2px solid var(--line)}.modes button.sel{border-color:#1d4e6b;box-shadow:0 0 0 2px #1d4e6b}
+.modes button b{display:block;font-family:Cinzel,serif;font-size:16px}.modes button small{font-weight:400;color:var(--soft)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+.seal{display:grid;place-items:center;margin:18px auto;width:150px;height:150px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#3d7ea3,#1d4e6b 60%,#0e2c3f);color:#fff;font:800 44px Cinzel,serif;box-shadow:0 8px 22px rgba(0,0,0,.4)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;z-index:20;max-width:92vw;text-align:center}
+</style>
+
+<header class="top"><h1>Armada 1588</h1><div class="r" id="topr"></div></header>
+<div class="wrap">
+ <div class="chart" id="chart"><svg id="svg" viewBox="0 0 1000 580" preserveAspectRatio="xMidYMid meet" aria-label="Chart of the English Channel"></svg>
+  <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show my ships" style="font-size:14px">⌖</button></div>
+  <div class="confirm" id="confirm"></div><div class="dice" id="dice"></div><div class="banner" id="banner"></div></div>
+ <aside class="side" id="side"></aside>
+</div>
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+// =============================================================== map (traced coastline, hex grid)
+const MAP={"w":1000,"h":580,"R":14.0,"land":{"england":"M179.6 -75.8L179.6 0.0L145.6 10.6L125.2 31.9L131.1 54.6L138.8 63.7L162.1 75.8L184.5 65.2L221.4 81.9L257.3 75.8L291.3 94.0L333.0 98.6L354.4 83.4L383.5 91.0L354.4 113.8L339.8 135.0L303.9 135.0L257.3 132.0L231.1 135.0L228.2 156.2L201.0 163.8L199.0 192.6L174.8 227.5L161.2 236.6L147.6 254.8L135.9 270.0L108.7 286.7L90.3 294.2L86.4 307.9L101.9 310.9L103.9 300.3L116.5 301.8L129.1 314.0L135.9 324.6L146.6 310.9L148.5 295.8L174.8 285.1L190.3 268.5L213.6 265.4L238.8 263.9L257.3 273.0L272.8 286.7L287.4 285.1L293.2 265.4L301.9 257.8L298.1 247.2L305.8 224.5L330.1 215.4L355.3 209.3L372.8 210.8L393.2 224.5L401.9 241.2L405.8 230.5L417.5 223.0L440.8 230.5L451.5 221.4L451.5 213.9L470.9 209.3L490.3 210.8L504.9 189.6L514.6 194.1L534.0 198.7L548.5 200.2L564.1 209.3L587.4 200.2L604.9 195.7L627.2 194.1L664.1 206.3L679.6 194.1L697.1 189.6L713.6 177.5L735.0 180.5L742.7 162.3L755.3 156.2L768.9 148.6L773.8 145.6L776.7 133.5L773.8 121.3L781.6 109.2L774.8 107.7L740.8 112.2L714.6 100.1L694.2 95.6L709.7 86.5L733.0 75.8L733.0 56.1L752.4 47.0L766.0 24.3L781.6 7.6L796.1 0.0L798.1 -75.8Z","france":"M192.2 621.9L192.2 583.9L176.7 571.8L179.6 558.2L194.2 535.4L220.4 518.7L254.4 511.1L267.0 518.7L293.2 518.7L305.8 497.5L330.1 491.4L344.7 503.6L368.9 530.9L373.8 541.5L393.2 530.9L415.5 517.2L441.7 524.8L461.2 515.7L490.3 526.3L485.4 494.5L487.4 465.6L483.5 439.9L466.0 414.1L461.2 386.8L452.4 361.0L483.5 371.6L518.4 368.6L517.5 380.7L524.3 409.5L539.8 411.0L580.6 418.6L616.5 426.2L640.8 417.1L663.1 406.5L650.5 395.9L656.3 365.5L676.7 354.9L708.7 338.2L745.6 329.1L773.8 309.4L791.3 291.2L798.1 280.6L792.2 257.8L794.2 230.5L796.1 207.8L794.2 186.6L820.4 172.9L846.6 165.3L870.9 159.3L905.8 144.1L924.3 132.0L944.7 119.8L968.0 110.7L987.4 103.1L1048.5 103.1L1048.5 621.9Z","islands":["M486.4 218.4L501.0 218.4L514.6 230.5L529.1 224.5L535.0 216.9L528.2 207.8L514.6 203.2L495.1 210.8Z","M975.7 86.5L990.3 75.8L1004.9 83.4L995.1 98.6L982.5 100.1Z","M422.3 442.9L444.7 444.4L444.7 432.3L423.3 430.8Z","M380.6 405.0L396.1 408.0L397.1 394.3L386.4 397.4Z","M423.3 364.0L432.0 362.5L431.1 357.9L424.3 359.5Z","M22.3 335.2L32.0 335.2L33.0 324.6L23.3 324.6Z","M142.7 555.1L151.5 553.6L150.5 549.1L143.7 549.1Z"]},"hexes":[["0,0",0,0,0.0,8.4],["1,0",1,0,24.2,8.4],["2,0",2,0,48.5,8.4],["3,0",3,0,72.7,8.4],["4,0",4,0,97.0,8.4],["5,0",5,0,121.2,8.4],["6,0",6,0,145.5,8.4],["33,0",33,0,800.2,8.4],["34,0",34,0,824.5,8.4],["35,0",35,0,848.7,8.4],["36,0",36,0,873.0,8.4],["37,0",37,0,897.2,8.4],["38,0",38,0,921.5,8.4],["39,0",39,0,945.7,8.4],["40,0",40,0,969.9,8.4],["41,0",41,0,994.2,8.4],["0,1",0,1,12.1,29.4],["1,1",1,1,36.4,29.4],["2,1",2,1,60.6,29.4],["3,1",3,1,84.9,29.4],["4,1",4,1,109.1,29.4],["31,1",31,1,763.8,29.4],["32,1",32,1,788.1,29.4],["33,1",33,1,812.3,29.4],["34,1",34,1,836.6,29.4],["35,1",35,1,860.8,29.4],["36,1",36,1,885.1,29.4],["37,1",37,1,909.3,29.4],["38,1",38,1,933.6,29.4],["39,1",39,1,957.8,29.4],["40,1",40,1,982.1,29.4],["-1,2",-1,2,0.0,50.4],["0,2",0,2,24.2,50.4],["1,2",1,2,48.5,50.4],["2,2",2,2,72.7,50.4],["3,2",3,2,97.0,50.4],["4,2",4,2,121.2,50.4],["30,2",30,2,751.7,50.4],["31,2",31,2,776.0,50.4],["32,2",32,2,800.2,50.4],["33,2",33,2,824.5,50.4],["34,2",34,2,848.7,50.4],["35,2",35,2,873.0,50.4],["36,2",36,2,897.2,50.4],["37,2",37,2,921.5,50.4],["38,2",38,2,945.7,50.4],["39,2",39,2,969.9,50.4],["40,2",40,2,994.2,50.4],["-1,3",-1,3,12.1,71.4],["0,3",0,3,36.4,71.4],["1,3",1,3,60.6,71.4],["2,3",2,3,84.9,71.4],["3,3",3,3,109.1,71.4],["4,3",4,3,133.4,71.4],["6,3",6,3,181.9,71.4],["29,3",29,3,739.6,71.4],["30,3",30,3,763.8,71.4],["31,3",31,3,788.1,71.4],["32,3",32,3,812.3,71.4],["33,3",33,3,836.6,71.4],["34,3",34,3,860.8,71.4],["35,3",35,3,885.1,71.4],["36,3",36,3,909.3,71.4],["37,3",37,3,933.6,71.4],["38,3",38,3,957.8,71.4],["39,3",39,3,982.1,71.4],["-2,4",-2,4,0.0,92.4],["-1,4",-1,4,24.2,92.4],["0,4",0,4,48.5,92.4],["1,4",1,4,72.7,92.4],["2,4",2,4,97.0,92.4],["3,4",3,4,121.2,92.4],["4,4",4,4,145.5,92.4],["5,4",5,4,169.7,92.4],["6,4",6,4,194.0,92.4],["7,4",7,4,218.2,92.4],["8,4",8,4,242.5,92.4],["9,4",9,4,266.7,92.4],["13,4",13,4,363.7,92.4],["28,4",28,4,727.5,92.4],["29,4",29,4,751.7,92.4],["30,4",30,4,776.0,92.4],["31,4",31,4,800.2,92.4],["32,4",32,4,824.5,92.4],["33,4",33,4,848.7,92.4],["34,4",34,4,873.0,92.4],["35,4",35,4,897.2,92.4],["36,4",36,4,921.5,92.4],["37,4",37,4,945.7,92.4],["38,4",38,4,969.9,92.4],["-2,5",-2,5,12.1,113.4],["-1,5",-1,5,36.4,113.4],["0,5",0,5,60.6,113.4],["1,5",1,5,84.9,113.4],["2,5",2,5,109.1,113.4],["3,5",3,5,133.4,113.4],["4,5",4,5,157.6,113.4],["5,5",5,5,181.9,113.4],["6,5",6,5,206.1,113.4],["7,5",7,5,230.4,113.4],["8,5",8,5,254.6,113.4],["9,5",9,5,278.9,113.4],["10,5",10,5,303.1,113.4],["11,5",11,5,327.4,113.4],["12,5",12,5,351.6,113.4],["30,5",30,5,788.1,113.4],["31,5",31,5,812.3,113.4],["32,5",32,5,836.6,113.4],["33,5",33,5,860.8,113.4],["34,5",34,5,885.1,113.4],["35,5",35,5,909.3,113.4],["36,5",36,5,933.6,113.4],["37,5",37,5,957.8,113.4],["-3,6",-3,6,0.0,134.4],["-2,6",-2,6,24.2,134.4],["-1,6",-1,6,48.5,134.4],["0,6",0,6,72.7,134.4],["1,6",1,6,97.0,134.4],["2,6",2,6,121.2,134.4],["3,6",3,6,145.5,134.4],["4,6",4,6,169.7,134.4],["5,6",5,6,194.0,134.4],["6,6",6,6,218.2,134.4],["10,6",10,6,315.2,134.4],["29,6",29,6,776.0,134.4],["30,6",30,6,800.2,134.4],["31,6",31,6,824.5,134.4],["32,6",32,6,848.7,134.4],["33,6",33,6,873.0,134.4],["34,6",34,6,897.2,134.4],["-3,7",-3,7,12.1,155.4],["-2,7",-2,7,36.4,155.4],["-1,7",-1,7,60.6,155.4],["0,7",0,7,84.9,155.4],["1,7",1,7,109.1,155.4],["2,7",2,7,133.4,155.4],["3,7",3,7,157.6,155.4],["4,7",4,7,181.9,155.4],["5,7",5,7,206.1,155.4],["28,7",28,7,763.8,155.4],["29,7",29,7,788.1,155.4],["30,7",30,7,812.3,155.4],["31,7",31,7,836.6,155.4],["32,7",32,7,860.8,155.4],["-4,8",-4,8,0.0,176.4],["-3,8",-3,8,24.2,176.4],["-2,8",-2,8,48.5,176.4],["-1,8",-1,8,72.7,176.4],["0,8",0,8,97.0,176.4],["1,8",1,8,121.2,176.4],["2,8",2,8,145.5,176.4],["3,8",3,8,169.7,176.4],["4,8",4,8,194.0,176.4],["27,8",27,8,751.7,176.4],["28,8",28,8,776.0,176.4],["29,8",29,8,800.2,176.4],["-4,9",-4,9,12.1,197.4],["-3,9",-3,9,36.4,197.4],["-2,9",-2,9,60.6,197.4],["-1,9",-1,9,84.9,197.4],["0,9",0,9,109.1,197.4],["1,9",1,9,133.4,197.4],["2,9",2,9,157.6,197.4],["3,9",3,9,181.9,197.4],["17,9",17,9,521.3,197.4],["21,9",21,9,618.3,197.4],["24,9",24,9,691.1,197.4],["25,9",25,9,715.3,197.4],["26,9",26,9,739.6,197.4],["27,9",27,9,763.8,197.4],["28,9",28,9,788.1,197.4],["-5,10",-5,10,0.0,218.4],["-4,10",-4,10,24.2,218.4],["-3,10",-3,10,48.5,218.4],["-2,10",-2,10,72.7,218.4],["-1,10",-1,10,97.0,218.4],["0,10",0,10,121.2,218.4],["1,10",1,10,145.5,218.4],["2,10",2,10,169.7,218.4],["9,10",9,10,339.5,218.4],["10,10",10,10,363.7,218.4],["14,10",14,10,460.7,218.4],["15,10",15,10,485.0,218.4],["17,10",17,10,533.5,218.4],["18,10",18,10,557.7,218.4],["19,10",19,10,582.0,218.4],["20,10",20,10,606.2,218.4],["21,10",21,10,630.5,218.4],["22,10",22,10,654.7,218.4],["23,10",23,10,679.0,218.4],["24,10",24,10,703.2,218.4],["25,10",25,10,727.5,218.4],["26,10",26,10,751.7,218.4],["27,10",27,10,776.0,218.4],["-5,11",-5,11,12.1,239.4],["-4,11",-4,11,36.4,239.4],["-3,11",-3,11,60.6,239.4],["-2,11",-2,11,84.9,239.4],["-1,11",-1,11,109.1,239.4],["0,11",0,11,133.4,239.4],["1,11",1,11,157.6,239.4],["7,11",7,11,303.1,239.4],["8,11",8,11,327.4,239.4],["9,11",9,11,351.6,239.4],["10,11",10,11,375.9,239.4],["11,11",11,11,400.1,239.4],["12,11",12,11,424.4,239.4],["13,11",13,11,448.6,239.4],["14,11",14,11,472.8,239.4],["15,11",15,11,497.1,239.4],["16,11",16,11,521.3,239.4],["17,11",17,11,545.6,239.4],["18,11",18,11,569.8,239.4],["19,11",19,11,594.1,239.4],["20,11",20,11,618.3,239.4],["21,11",21,11,642.6,239.4],["22,11",22,11,666.8,239.4],["23,11",23,11,691.1,239.4],["24,11",24,11,715.3,239.4],["25,11",25,11,739.6,239.4],["26,11",26,11,763.8,239.4],["27,11",27,11,788.1,239.4],["-6,12",-6,12,0.0,260.4],["-5,12",-5,12,24.2,260.4],["-4,12",-4,12,48.5,260.4],["-3,12",-3,12,72.7,260.4],["-2,12",-2,12,97.0,260.4],["-1,12",-1,12,121.2,260.4],["7,12",7,12,315.2,260.4],["8,12",8,12,339.5,260.4],["9,12",9,12,363.7,260.4],["10,12",10,12,388.0,260.4],["11,12",11,12,412.2,260.4],["12,12",12,12,436.5,260.4],["13,12",13,12,460.7,260.4],["14,12",14,12,485.0,260.4],["15,12",15,12,509.2,260.4],["16,12",16,12,533.5,260.4],["17,12",17,12,557.7,260.4],["18,12",18,12,582.0,260.4],["19,12",19,12,606.2,260.4],["20,12",20,12,630.5,260.4],["21,12",21,12,654.7,260.4],["22,12",22,12,679.0,260.4],["23,12",23,12,703.2,260.4],["24,12",24,12,727.5,260.4],["25,12",25,12,751.7,260.4],["26,12",26,12,776.0,260.4],["-6,13",-6,13,12.1,281.4],["-5,13",-5,13,36.4,281.4],["-4,13",-4,13,60.6,281.4],["-3,13",-3,13,84.9,281.4],["-2,13",-2,13,109.1,281.4],["1,13",1,13,181.9,281.4],["2,13",2,13,206.1,281.4],["3,13",3,13,230.4,281.4],["4,13",4,13,254.6,281.4],["6,13",6,13,303.1,281.4],["7,13",7,13,327.4,281.4],["8,13",8,13,351.6,281.4],["9,13",9,13,375.9,281.4],["10,13",10,13,400.1,281.4],["11,13",11,13,424.4,281.4],["12,13",12,13,448.6,281.4],["13,13",13,13,472.8,281.4],["14,13",14,13,497.1,281.4],["15,13",15,13,521.3,281.4],["16,13",16,13,545.6,281.4],["17,13",17,13,569.8,281.4],["18,13",18,13,594.1,281.4],["19,13",19,13,618.3,281.4],["20,13",20,13,642.6,281.4],["21,13",21,13,666.8,281.4],["22,13",22,13,691.1,281.4],["23,13",23,13,715.3,281.4],["24,13",24,13,739.6,281.4],["25,13",25,13,763.8,281.4],["26,13",26,13,788.1,281.4],["-7,14",-7,14,0.0,302.4],["-6,14",-6,14,24.2,302.4],["-5,14",-5,14,48.5,302.4],["-4,14",-4,14,72.7,302.4],["0,14",0,14,169.7,302.4],["1,14",1,14,194.0,302.4],["2,14",2,14,218.2,302.4],["3,14",3,14,242.5,302.4],["4,14",4,14,266.7,302.4],["5,14",5,14,291.0,302.4],["6,14",6,14,315.2,302.4],["7,14",7,14,339.5,302.4],["8,14",8,14,363.7,302.4],["9,14",9,14,388.0,302.4],["10,14",10,14,412.2,302.4],["11,14",11,14,436.5,302.4],["12,14",12,14,460.7,302.4],["13,14",13,14,485.0,302.4],["14,14",14,14,509.2,302.4],["15,14",15,14,533.5,302.4],["16,14",16,14,557.7,302.4],["17,14",17,14,582.0,302.4],["18,14",18,14,606.2,302.4],["19,14",19,14,630.5,302.4],["20,14",20,14,654.7,302.4],["21,14",21,14,679.0,302.4],["22,14",22,14,703.2,302.4],["23,14",23,14,727.5,302.4],["24,14",24,14,751.7,302.4],["25,14",25,14,776.0,302.4],["-7,15",-7,15,12.1,323.4],["-6,15",-6,15,36.4,323.4],["-5,15",-5,15,60.6,323.4],["-4,15",-4,15,84.9,323.4],["-3,15",-3,15,109.1,323.4],["-2,15",-2,15,133.4,323.4],["-1,15",-1,15,157.6,323.4],["0,15",0,15,181.9,323.4],["1,15",1,15,206.1,323.4],["2,15",2,15,230.4,323.4],["3,15",3,15,254.6,323.4],["4,15",4,15,278.9,323.4],["5,15",5,15,303.1,323.4],["6,15",6,15,327.4,323.4],["7,15",7,15,351.6,323.4],["8,15",8,15,375.9,323.4],["9,15",9,15,400.1,323.4],["10,15",10,15,424.4,323.4],["11,15",11,15,448.6,323.4],["12,15",12,15,472.8,323.4],["13,15",13,15,497.1,323.4],["14,15",14,15,521.3,323.4],["15,15",15,15,545.6,323.4],["16,15",16,15,569.8,323.4],["17,15",17,15,594.1,323.4],["18,15",18,15,618.3,323.4],["19,15",19,15,642.6,323.4],["20,15",20,15,666.8,323.4],["21,15",21,15,691.1,323.4],["22,15",22,15,715.3,323.4],["23,15",23,15,739.6,323.4],["-8,16",-8,16,0.0,344.4],["-7,16",-7,16,24.2,344.4],["-6,16",-6,16,48.5,344.4],["-5,16",-5,16,72.7,344.4],["-4,16",-4,16,97.0,344.4],["-3,16",-3,16,121.2,344.4],["-2,16",-2,16,145.5,344.4],["-1,16",-1,16,169.7,344.4],["0,16",0,16,194.0,344.4],["1,16",1,16,218.2,344.4],["2,16",2,16,242.5,344.4],["3,16",3,16,266.7,344.4],["4,16",4,16,291.0,344.4],["5,16",5,16,315.2,344.4],["6,16",6,16,339.5,344.4],["7,16",7,16,363.7,344.4],["8,16",8,16,388.0,344.4],["9,16",9,16,412.2,344.4],["10,16",10,16,436.5,344.4],["11,16",11,16,460.7,344.4],["12,16",12,16,485.0,344.4],["13,16",13,16,509.2,344.4],["14,16",14,16,533.5,344.4],["15,16",15,16,557.7,344.4],["16,16",16,16,582.0,344.4],["17,16",17,16,606.2,344.4],["18,16",18,16,630.5,344.4],["19,16",19,16,654.7,344.4],["20,16",20,16,679.0,344.4],["-8,17",-8,17,12.1,365.4],["-7,17",-7,17,36.4,365.4],["-6,17",-6,17,60.6,365.4],["-5,17",-5,17,84.9,365.4],["-4,17",-4,17,109.1,365.4],["-3,17",-3,17,133.4,365.4],["-2,17",-2,17,157.6,365.4],["-1,17",-1,17,181.9,365.4],["0,17",0,17,206.1,365.4],["1,17",1,17,230.4,365.4],["2,17",2,17,254.6,365.4],["3,17",3,17,278.9,365.4],["4,17",4,17,303.1,365.4],["5,17",5,17,327.4,365.4],["6,17",6,17,351.6,365.4],["7,17",7,17,375.9,365.4],["8,17",8,17,400.1,365.4],["9,17",9,17,424.4,365.4],["10,17",10,17,448.6,365.4],["11,17",11,17,472.8,365.4],["12,17",12,17,497.1,365.4],["13,17",13,17,521.3,365.4],["14,17",14,17,545.6,365.4],["15,17",15,17,569.8,365.4],["16,17",16,17,594.1,365.4],["17,17",17,17,618.3,365.4],["18,17",18,17,642.6,365.4],["-9,18",-9,18,0.0,386.4],["-8,18",-8,18,24.2,386.4],["-7,18",-7,18,48.5,386.4],["-6,18",-6,18,72.7,386.4],["-5,18",-5,18,97.0,386.4],["-4,18",-4,18,121.2,386.4],["-3,18",-3,18,145.5,386.4],["-2,18",-2,18,169.7,386.4],["-1,18",-1,18,194.0,386.4],["0,18",0,18,218.2,386.4],["1,18",1,18,242.5,386.4],["2,18",2,18,266.7,386.4],["3,18",3,18,291.0,386.4],["4,18",4,18,315.2,386.4],["5,18",5,18,339.5,386.4],["6,18",6,18,363.7,386.4],["7,18",7,18,388.0,386.4],["8,18",8,18,412.2,386.4],["9,18",9,18,436.5,386.4],["10,18",10,18,460.7,386.4],["13,18",13,18,533.5,386.4],["14,18",14,18,557.7,386.4],["15,18",15,18,582.0,386.4],["16,18",16,18,606.2,386.4],["17,18",17,18,630.5,386.4],["-9,19",-9,19,12.1,407.4],["-8,19",-8,19,36.4,407.4],["-7,19",-7,19,60.6,407.4],["-6,19",-6,19,84.9,407.4],["-5,19",-5,19,109.1,407.4],["-4,19",-4,19,133.4,407.4],["-3,19",-3,19,157.6,407.4],["-2,19",-2,19,181.9,407.4],["-1,19",-1,19,206.1,407.4],["0,19",0,19,230.4,407.4],["1,19",1,19,254.6,407.4],["2,19",2,19,278.9,407.4],["3,19",3,19,303.1,407.4],["4,19",4,19,327.4,407.4],["5,19",5,19,351.6,407.4],["6,19",6,19,375.9,407.4],["7,19",7,19,400.1,407.4],["8,19",8,19,424.4,407.4],["9,19",9,19,448.6,407.4],["13,19",13,19,545.6,407.4],["14,19",14,19,569.8,407.4],["15,19",15,19,594.1,407.4],["16,19",16,19,618.3,407.4],["17,19",17,19,642.6,407.4],["-10,20",-10,20,0.0,428.4],["-9,20",-9,20,24.2,428.4],["-8,20",-8,20,48.5,428.4],["-7,20",-7,20,72.7,428.4],["-6,20",-6,20,97.0,428.4],["-5,20",-5,20,121.2,428.4],["-4,20",-4,20,145.5,428.4],["-3,20",-3,20,169.7,428.4],["-2,20",-2,20,194.0,428.4],["-1,20",-1,20,218.2,428.4],["0,20",0,20,242.5,428.4],["1,20",1,20,266.7,428.4],["2,20",2,20,291.0,428.4],["3,20",3,20,315.2,428.4],["4,20",4,20,339.5,428.4],["5,20",5,20,363.7,428.4],["6,20",6,20,388.0,428.4],["7,20",7,20,412.2,428.4],["8,20",8,20,436.5,428.4],["9,20",9,20,460.7,428.4],["-10,21",-10,21,12.1,449.4],["-9,21",-9,21,36.4,449.4],["-8,21",-8,21,60.6,449.4],["-7,21",-7,21,84.9,449.4],["-6,21",-6,21,109.1,449.4],["-5,21",-5,21,133.4,449.4],["-4,21",-4,21,157.6,449.4],["-3,21",-3,21,181.9,449.4],["-2,21",-2,21,206.1,449.4],["-1,21",-1,21,230.4,449.4],["0,21",0,21,254.6,449.4],["1,21",1,21,278.9,449.4],["2,21",2,21,303.1,449.4],["3,21",3,21,327.4,449.4],["4,21",4,21,351.6,449.4],["5,21",5,21,375.9,449.4],["6,21",6,21,400.1,449.4],["7,21",7,21,424.4,449.4],["8,21",8,21,448.6,449.4],["9,21",9,21,472.8,449.4],["-11,22",-11,22,0.0,470.4],["-10,22",-10,22,24.2,470.4],["-9,22",-9,22,48.5,470.4],["-8,22",-8,22,72.7,470.4],["-7,22",-7,22,97.0,470.4],["-6,22",-6,22,121.2,470.4],["-5,22",-5,22,145.5,470.4],["-4,22",-4,22,169.7,470.4],["-3,22",-3,22,194.0,470.4],["-2,22",-2,22,218.2,470.4],["-1,22",-1,22,242.5,470.4],["0,22",0,22,266.7,470.4],["1,22",1,22,291.0,470.4],["2,22",2,22,315.2,470.4],["3,22",3,22,339.5,470.4],["4,22",4,22,363.7,470.4],["5,22",5,22,388.0,470.4],["6,22",6,22,412.2,470.4],["7,22",7,22,436.5,470.4],["8,22",8,22,460.7,470.4],["9,22",9,22,485.0,470.4],["-11,23",-11,23,12.1,491.4],["-10,23",-10,23,36.4,491.4],["-9,23",-9,23,60.6,491.4],["-8,23",-8,23,84.9,491.4],["-7,23",-7,23,109.1,491.4],["-6,23",-6,23,133.4,491.4],["-5,23",-5,23,157.6,491.4],["-4,23",-4,23,181.9,491.4],["-3,23",-3,23,206.1,491.4],["-2,23",-2,23,230.4,491.4],["-1,23",-1,23,254.6,491.4],["0,23",0,23,278.9,491.4],["1,23",1,23,303.1,491.4],["2,23",2,23,327.4,491.4],["3,23",3,23,351.6,491.4],["4,23",4,23,375.9,491.4],["5,23",5,23,400.1,491.4],["6,23",6,23,424.4,491.4],["7,23",7,23,448.6,491.4],["8,23",8,23,472.8,491.4],["-12,24",-12,24,0.0,512.4],["-11,24",-11,24,24.2,512.4],["-10,24",-10,24,48.5,512.4],["-9,24",-9,24,72.7,512.4],["-8,24",-8,24,97.0,512.4],["-7,24",-7,24,121.2,512.4],["-6,24",-6,24,145.5,512.4],["-5,24",-5,24,169.7,512.4],["-4,24",-4,24,194.0,512.4],["-3,24",-3,24,218.2,512.4],["-2,24",-2,24,242.5,512.4],["-1,24",-1,24,266.7,512.4],["0,24",0,24,291.0,512.4],["3,24",3,24,363.7,512.4],["4,24",4,24,388.0,512.4],["5,24",5,24,412.2,512.4],["6,24",6,24,436.5,512.4],["7,24",7,24,460.7,512.4],["8,24",8,24,485.0,512.4],["-12,25",-12,25,12.1,533.4],["-11,25",-11,25,36.4,533.4],["-10,25",-10,25,60.6,533.4],["-9,25",-9,25,84.9,533.4],["-8,25",-8,25,109.1,533.4],["-7,25",-7,25,133.4,533.4],["-6,25",-6,25,157.6,533.4],["-5,25",-5,25,181.9,533.4],["3,25",3,25,375.9,533.4],["-13,26",-13,26,0.0,554.4],["-12,26",-12,26,24.2,554.4],["-11,26",-11,26,48.5,554.4],["-10,26",-10,26,72.7,554.4],["-9,26",-9,26,97.0,554.4],["-8,26",-8,26,121.2,554.4],["-7,26",-7,26,145.5,554.4],["-6,26",-6,26,169.7,554.4],["-13,27",-13,27,12.1,575.4],["-12,27",-12,27,36.4,575.4],["-11,27",-11,27,60.6,575.4],["-10,27",-10,27,84.9,575.4],["-9,27",-9,27,109.1,575.4],["-8,27",-8,27,133.4,575.4],["-7,27",-7,27,157.6,575.4]],"places":[{"name":"Plymouth","x":238.8,"y":257.8,"kind":"eng"},{"name":"Falmouth","x":148.5,"y":289.7,"kind":"town"},{"name":"Portland","x":401.9,"y":235.1,"kind":"town"},{"name":"Portsmouth","x":534.0,"y":192.6,"kind":"eng"},{"name":"Dover","x":768.9,"y":142.6,"kind":"eng"},{"name":"London","x":645.6,"y":72.8,"kind":"town"},{"name":"Calais","x":813.6,"y":182.0,"kind":"spa"},{"name":"Dunkirk","x":878.6,"y":169.9,"kind":"spa"},{"name":"Boulogne","x":801.9,"y":209.3,"kind":"town"},{"name":"Cherbourg","x":483.5,"y":377.7,"kind":"town"},{"name":"Le Havre","x":654.4,"y":401.9,"kind":"town"},{"name":"Ostend","x":924.3,"y":138.0,"kind":"town"},{"name":"Flushing","x":972.8,"y":91.0,"kind":"town"},{"name":"The Lizard","x":135.9,"y":330.6,"kind":"town"},{"name":"ENGLAND","x":407.8,"y":128.9,"kind":"region"},{"name":"FRANCE","x":582.5,"y":508.1,"kind":"region"},{"name":"FLANDERS","x":927.2,"y":189.6,"kind":"region"},{"name":"Bay of Biscay","x":97.1,"y":508.1,"kind":"sea"},{"name":"The English Channel","x":417.5,"y":341.3,"kind":"sea"},{"name":"North Sea","x":893.2,"y":37.9,"kind":"sea"}],"ports":{"plymouth":{"name":"Plymouth","hex":"3,13"},"portland":{"name":"Portland Roads","hex":"11,11"},"solent":{"name":"Spithead","hex":"17,10"},"downs":{"name":"The Downs","hex":"30,6"}},"rendezvous":"32,7","zone":["30,7","31,6","31,7","32,5","32,6","32,7","33,5","33,6","34,5","34,6"],"exits":["31,1","32,1","33,0","33,1","34,0","34,1","35,0","35,1","36,0","36,1","37,0","37,1","38,0","38,1","39,0","39,1","40,0","40,1","41,0"],"port_hex":{"plymouth":"3,13","portland":"11,11","solent":"17,10","downs":"30,6"},"spain_start":"-2,17","seymour_start":"30,6"};
+const HX={};for(const[k,q,r,x,y]of MAP.hexes)HX[k]={k,q,r,x,y};
+const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const DIRNAME=["east","north-east","north-west","west","south-west","south-east"];
+const ZONE=new Set(MAP.zone),EXITS=new Set(MAP.exits),PORTS=new Set(Object.values(MAP.port_hex));
+const key=(q,r)=>q+","+r,qr=k=>k.split(",").map(Number);
+function hdist(a,b){const[q1,r1]=qr(a),[q2,r2]=qr(b);return(Math.abs(q1-q2)+Math.abs(r1-r2)+Math.abs(q1+r1-q2-r2))/2}
+function neighbours(k){const[q,r]=qr(k),out=[];DIRS.forEach(([dq,dr],d)=>{const n=key(q+dq,r+dr);if(HX[n])out.push([d,n])});return out}
+
+// =============================================================== utilities
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const D6=()=>1+Math.floor(Math.random()*6);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const sleep=ms=>new Promise(r=>setTimeout(r,window.__fast?0:ms));
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function toast(m){const t=$("#toast");t.textContent=m;t.hidden=false;clearTimeout(t.h);t.h=setTimeout(()=>t.hidden=true,2600)}
+
+// =============================================================== rules (same as the Python version)
+const SPANISH=[["sm","San Martín (flagship)",8,3,4,6,4,"flag"],["cas","Squadron of Castile",7,3,3,5,4,""],["bis","Biscay squadron",6,2,4,5,4,""],["and","Andalusian squadron",6,2,3,5,4,""],
+ ["gui","Guipúzcoan squadron",5,2,3,4,4,""],["lev","Levant squadron",6,2,4,5,4,""],["gal","Neapolitan galleasses",4,3,2,5,4,"oars"],["urc","Supply hulks (urcas)",5,0,1,0,4,"supply"]];
+const ENGLISH=[["ark","Ark Royal (Howard)",6,4,1,6,5,"howard"],["vic","Victory (Hawkins)",5,3,1,6,5,"howard"],["eli","Elizabeth Bonaventure",4,3,1,5,5,"howard"],
+ ["rev","Revenge (Drake)",5,4,1,6,5,"drake"],["tri","Triumph (Frobisher)",5,3,1,6,5,"drake"],["rai","Rainbow (Seymour)",5,3,1,6,5,"drake"]];
+const SHORT={sm:"San Martín",cas:"Castile",bis:"Biscay",and:"Andalusia",gui:"Guipúzcoa",lev:"Levant",gal:"Galleasses",urc:"Hulks",ark:"Ark Royal",vic:"Victory",eli:"Elizabeth B.",rev:"Revenge",tri:"Triumph",rai:"Rainbow"};
+const CARDS={spain:{grapple:["Grapple and board","Your next boarding attack this turn rolls +2 dice.",2],pilots:["Flemish pilots","One unmoved squadron gets +2 movement and ignores the wind this turn.",2],
+  powder:["Powder from the hulks","One squadron gains +3 shot.",2],hold:["Hold the crescent","Every Spanish squadron counts as in formation until your next turn.",2],
+  prayer:["Prayers for a fair wind","Roll for the wind again right now.",1],carpenters:["Ship's carpenters","Repair 2 hull points on one squadron.",1]},
+ england:{fireship:["Fireships","Send burning ships at a Spanish squadron within 2 hexes of one of yours. It and its neighbours are driven 2 hexes downwind, lose formation, and may catch fire.",3],
+  culverin:["Culverin barrage","Your next gunnery attack this turn rolls +2 dice.",2],queen:["Powder from the Queen","Fully resupply one squadron wherever it is.",2],
+  flyboats:["Dutch flyboats","The Dutch blockade Dunkirk: Parma's barges −1.",2],gauge:["Masters of the weather gauge","Your next attack this turn counts as having the weather gauge.",1],
+  spy:["Walsingham's spies","See the Spanish hand of cards until the next round.",1]}};
+const NEED_OWN=["pilots","powder","carpenters","queen"];
+const EVENTS=[["storm","A summer gale","Every squadron loses 1 movement this round; each squadron rolls a die, and on a 1 it loses a hull point."],["fog","Fog in the Channel","Gunnery range is 1 hex for everyone this round."],
+ ["calm","Flat calm","Sailing ships move half as far (rounded up). The oared galleasses ignore the wind."],["spoil","Victuals rot in the casks","The Armada loses 2 extra days of supplies."],
+ ["beacons","Beacons blaze along the coast","Volunteers join the English fleet: one English squadron repairs 1 hull."],["explosion","Powder explosion aboard","A random Spanish squadron loses 1 hull."],
+ ["collision","Collision in the crescent","A random Spanish squadron loses 1 hull."],["shot_low","English shot runs low","Every English squadron that is not in port loses 1 shot."],
+ ["leaky","Parma's barges leak","Parma's barges −1."],["musters","Parma musters his tercios","Parma's barges +1."],["fair","A steady westerly","The wind turns to blow from the west."],
+ ["gale_e","An easterly sets in","The wind turns to blow from the east."],["quiet","A quiet day at sea","Nothing unusual happens."],["quiet","Lookouts strain at the horizon","Nothing unusual happens."]];
+const ROLES={spain:"Medina Sidonia (the Armada)",england:"Lord Howard (English fleet)",parma:"Duke of Parma (Flanders)",drake:"Sir Francis Drake (English squadrons)"};
+const BREAK_SPAIN=14,BREAK_ENGLAND=8,INV_HULLS=14,INV_BARGES=4,MAX_BARGES=6;
+
+let S=null;           // the whole game state (saved to this browser)
+const FX={on:()=>{}};  // animation hook set by the UI
+
+function say(text,kind="info"){S.log.push({text,kind});S.log=S.log.slice(-60)}
+function emit(k,d){FX.on(k,d||{})}
+const sideOf=r=>r==="spain"||r==="parma"?"spain":"england";
+const unitAt=h=>Object.values(S.units).find(u=>u.hex===h);
+const hulls=side=>Object.values(S.units).filter(u=>u.side===side).reduce((a,u)=>a+u.hulls,0);
+const zoneHulls=()=>Object.values(S.units).filter(u=>u.side==="spain"&&ZONE.has(u.hex)).reduce((a,u)=>a+u.hulls,0);
+function controller(u){if(u.side==="spain")return "spain";return u.cmd==="drake"&&S.roles.includes("drake")?"drake":"england"}
+
+function spiral(center,n){const out=[],seen=new Set([center]),fr=[center];while(fr.length&&out.length<n){const k=fr.shift();if(!unitAt(k))out.push(k);for(const[,nk]of neighbours(k))if(!seen.has(nk)){seen.add(nk);fr.push(nk)}}return out}
+function mkUnit(row,side,hex){const[id,name,h,g,s,sh,sp,x]=row;return {id,name,side,cmd:side==="spain"?"spain":x,hex,hulls:h,max:h,guns:g,soldiers:s,shot:sh,maxshot:sh,speed:sp,special:side==="spain"?x:""}}
+function deck(side){const d=[];for(const[c,v]of Object.entries(CARDS[side]))for(let i=0;i<v[2];i++)d.push(c);return shuffle(d)}
+function draw(side){if(S.decks[side].length&&S.hands[side].length<4)S.hands[side].push(S.decks[side].pop())}
+
+function newGame(cfg){
+  S={phase:"playing",cfg,players:cfg.players,units:{},log:[],round:0,victuals:cfg.victuals,barges:1,wind:pick([0,0,1,5]),
+     decks:{spain:deck("spain"),england:deck("england")},hands:{spain:[],england:[]},events:shuffle(EVENTS),flags:{},event:null,result:null,
+     roles:["spain","england"].concat(["parma","drake"].filter(r=>cfg.players[r])),stats:{spain:0,england:0}};
+  S.turnOrder=["spain","england","parma","drake"].filter(r=>S.roles.includes(r));
+  if(!cfg.players.spain.human){const b={easy:0,normal:2,hard:4}[cfg.ai]||0;S.victuals+=b;S.cfg.victuals+=b;if(cfg.ai==="hard")S.barges=2}
+  spiral(MAP.spain_start,SPANISH.length).forEach((h,i)=>{const u=mkUnit(SPANISH[i],"spain",h);S.units[u.id]=u});
+  const eng=ENGLISH.filter(e=>e[0]!=="rai");spiral(MAP.port_hex.plymouth,eng.length).forEach((h,i)=>{const u=mkUnit(eng[i],"england",h);S.units[u.id]=u});
+  const rai=mkUnit(ENGLISH[5],"england",MAP.seymour_start);S.units.rai=rai;
+  say("July 1588: the Armada is sighted off the Lizard. Beacons blaze across England.","event");
+  for(const s of["spain","england"])for(let i=0;i<2;i++)draw(s);
+  startRound();
+}
+function startRound(){
+  S.round++;if(S.round>1)S.victuals--;
+  S.flags=S.flags.hold?{hold:true}:{};
+  for(const u of Object.values(S.units))Object.assign(u,{moved:false,done:false,bonus:0,freewind:false});
+  if(S.victuals<=0)return finish("england","The Armada's food and water are gone. Medina Sidonia turns for home.");
+  const roll=D6(),old=S.wind;if(roll>=6)S.wind=(S.wind+5)%6;else if(roll>=4)S.wind=(S.wind+1)%6;
+  say(`Day ${S.round}: wind roll ${roll} (1–3 holds, 4–5 veers, 6 backs). The wind ${old===S.wind?"holds steady":"now blows towards the "+DIRNAME[S.wind]}.`);
+  if(!S.events.length)S.events=shuffle(EVENTS);
+  S.event=S.events.pop();applyEvent(S.event);if(S.phase!=="playing")return;
+  if(S.round%3===1&&S.round>1){draw("spain");draw("england");say("Fresh dispatches: each side draws a card.")}
+  if(!S.roles.includes("parma")){const r=D6();if(r>=4&&S.barges<MAX_BARGES)S.barges++;say(`Parma's shipwrights at Dunkirk roll ${r} (4+ adds a barge): ${S.barges} barges ready.`)}
+  S.turnI=0;S.turn=S.turnOrder[0];beginTurn();
+}
+function applyEvent([id,title,text]){
+  say(`⚑ ${title}: ${text}`,"event");emit("event",{title,text});
+  const sp=Object.values(S.units).filter(u=>u.side==="spain"),en=Object.values(S.units).filter(u=>u.side==="england");
+  if(id==="storm")Object.values(S.units).forEach(u=>{if(D6()===1)damage(u,1,"storm damage")});
+  else if(id==="spoil")S.victuals-=2;
+  else if(id==="beacons"&&en.length){const u=en.reduce((a,b)=>a.hulls-a.max<=b.hulls-b.max?a:b);u.hulls=Math.min(u.max,u.hulls+1)}
+  else if((id==="explosion"||id==="collision")&&sp.length)damage(pick(sp),1,title.toLowerCase());
+  else if(id==="shot_low")en.forEach(u=>{if(!PORTS.has(u.hex))u.shot=Math.max(0,u.shot-1)});
+  else if(id==="leaky")S.barges=Math.max(0,S.barges-1);
+  else if(id==="musters")S.barges=Math.min(MAX_BARGES,S.barges+1);
+  else if(id==="fair")S.wind=0;else if(id==="gale_e")S.wind=3;
+  checkEnd();
+}
+function beginTurn(){
+  if(S.turn==="spain"){delete S.flags.hold;delete S.flags.spy_spain}
+  S.cardPlayed=false;
+  for(const u of Object.values(S.units))if(controller(u)===S.turn)Object.assign(u,{moved:false,done:false,bonus:0,freewind:false});
+  for(const k of["grapple","culverin","gauge"])delete S.flags[k];
+}
+function endTurn(){
+  if(S.phase!=="playing")return;
+  for(const u of Object.values(S.units))if(u.scattered===S.turn)delete u.scattered;
+  S.turnI++;
+  if(S.turnI>=S.turnOrder.length)return endRound();
+  S.turn=S.turnOrder[S.turnI];beginTurn();say(`${ROLES[S.turn]} to move.`);
+}
+function endRound(){
+  const z=zoneHulls();
+  if(z>=INV_HULLS&&S.barges>=INV_BARGES)return finish("spain",`The Armada holds the Narrow Seas with ${z} hull points and Parma's ${S.barges} barges embark his army. The invasion of England begins!`);
+  if(z)say(`Spanish strength off Dunkirk: ${z} of ${INV_HULLS} needed · barges ${S.barges} of ${INV_BARGES}.`);
+  startRound();
+}
+function inFormation(u){if(u.side!=="spain"||u.scattered)return false;if(S.flags.hold)return true;return neighbours(u.hex).filter(([,n])=>{const v=unitAt(n);return v&&v.side==="spain"}).length>=2}
+function mp(u){let m=u.speed+(u.bonus||0);if(u.hulls<=2)m--;const e=S.event?S.event[0]:"";if(e==="storm")m--;if(e==="calm"&&u.special!=="oars")m=Math.ceil(m/2);return Math.max(1,m)}
+function stepCost(u,d){const e=S.event?S.event[0]:"";if(u.freewind||e==="calm")return 1;const diff=Math.min(Math.abs(d-S.wind),6-Math.abs(d-S.wind));return u.side==="england"?[1,1,1,2][diff]:[1,1,2,99][diff]}
+function reach(u){const budget=mp(u),best={[u.hex]:0},pq=[[0,u.hex]];
+  while(pq.length){pq.sort((a,b)=>a[0]-b[0]);const[c,k]=pq.shift();if(c>best[k])continue;
+    for(const[d,nk]of neighbours(k)){const o=unitAt(nk);if(o&&o.side!==u.side)continue;const nc=c+stepCost(u,d);if(nc<=budget&&nc<(best[nk]??99)){best[nk]=nc;pq.push([nc,nk])}}}
+  const out={};for(const[k,c]of Object.entries(best))if(k!==u.hex&&!unitAt(k))out[k]=c;return out}
+function gaugeFrom(ah,th){const a=HX[ah],t=HX[th],ang=Math.atan2(t.y-a.y,t.x-a.x)*180/Math.PI,w=-60*S.wind;return Math.abs((((ang-w+180)%360)+360)%360-180)<=61}
+const gunRange=u=>(S.event&&S.event[0]==="fog")?1:(u.side==="england"||u.special==="oars"?2:1);
+function gunNeed(a,t,g){const d=hdist(a.hex,t.hex);let need=d>=2?6:5;const gg=g===undefined?gaugeFrom(a.hex,t.hex):g;if(gg)need--;if(inFormation(t))need++;return[Math.max(3,Math.min(6,need)),gg]}
+const p1=need=>(7-need)/6;
+function returnFire(t,a){if(!(t.guns&&t.shot>0&&hdist(t.hex,a.hex)<=gunRange(t)))return null;const dice=Math.ceil(t.guns/2),[need]=gunNeed(t,a);return{dice,need,expected:+(dice*p1(need)).toFixed(1)}}
+function attackOptions(u){const out=[];if(u.done)return out;
+  for(const t of Object.values(S.units)){if(t.side===u.side)continue;const d=hdist(u.hex,t.hex);
+    if(d<=gunRange(u)&&u.guns&&u.shot>0){const[need,g]=gunNeed(u,t,S.flags.gauge===u.side?true:undefined);const dice=u.guns+(S.flags.culverin===u.side?2:0);
+      out.push({target:t.id,kind:"gun",dice,need,gauge:g,formation:inFormation(t),range:d,expected:+(dice*p1(need)).toFixed(1),chance:1-(1-p1(need))**dice,ret:returnFire(t,u)})}
+    if(d===1&&u.soldiers){const dice=u.soldiers+(S.flags.grapple===u.side?2:0);
+      out.push({target:t.id,kind:"board",dice,need:5,gauge:false,formation:false,range:1,expected:+(dice/3).toFixed(1),chance:1-(2/3)**dice,ret:{dice:t.soldiers,need:5,expected:+(t.soldiers/3).toFixed(1)}})}}
+  return out}
+function move(uid,hx){const u=S.units[uid];if(!u||u.moved||u.done)throw Error("That squadron can't move now.");const r=reach(u);if(r[hx]===undefined)throw Error("It can't reach there with this wind.");
+  const frm=u.hex;u.hex=hx;u.moved=true;emit("move",{uid,frm,to:hx});
+  if(u.side==="england"&&PORTS.has(hx)){u.shot=u.maxshot;u.hulls=Math.min(u.max,u.hulls+1);u.done=true;say(`${u.name} puts into port: shot restocked and 1 hull repaired.`,"good")}
+  if(u.side==="spain"&&EXITS.has(hx)){delete S.units[uid];say(`${u.name} sails into the North Sea to go home round Scotland, out of the campaign.`,"danger")}
+  checkEnd()}
+function attack(uid,tid,kind){const u=S.units[uid],t=S.units[tid];const o=attackOptions(u).find(o=>o.target===tid&&o.kind===kind);if(!o)throw Error("That attack is not possible.");
+  u.done=true;const rolls=Array.from({length:o.dice},D6),hits=rolls.filter(r=>r>=o.need).length;let back=[],bh=0,bneed=5;
+  if(kind==="gun"){u.shot--;delete S.flags.culverin;if(o.ret){t.shot--;bneed=o.ret.need;back=Array.from({length:o.ret.dice},D6);bh=back.filter(r=>r>=bneed).length}}
+  else{delete S.flags.grapple;back=Array.from({length:o.ret.dice},D6);bh=back.filter(r=>r>=5).length}
+  delete S.flags.gauge;
+  say(`${u.name} ${kind==="gun"?"opens fire on":"grapples and boards"} ${t.name}${o.gauge?" (weather gauge)":""}${o.formation?" (crescent formation)":""}: rolls ${rolls.join(" ")} needing ${o.need}+, ${hits} hit(s).`+(back.length?` Reply: ${back.join(" ")} → ${bh} hit(s).`:""),hits?"danger":"info");
+  emit("combat",{a:uid,t:tid,aside:u.side,kind,rolls,need:o.need,hits,back,bneed,bh,ahex:u.hex,thex:t.hex});
+  damage(t,hits);damage(u,bh);checkEnd()}
+function damage(u,n,why){if(n<=0||!S.units[u.id])return;u.hulls-=n;if(why)say(`${u.name} loses ${n} hull to ${why}.`,"danger");
+  if(u.hulls<=0){delete S.units[u.id];emit("sunk",{hex:u.hex});say(`☠ ${u.name} ${u.side==="spain"?"is sunk or taken":"is lost"}!`,"danger");
+    if(u.special==="supply"){S.victuals-=2;say("The Armada's supply hulks are gone: 2 days of victuals lost.","danger")}}}
+function playCard(cid,uid){const side=sideOf(S.turn);if(S.turn==="parma")throw Error("Parma doesn't hold the fleet's cards.");
+  if(!S.hands[side].includes(cid))throw Error("You don't hold that card.");if(S.cardPlayed)throw Error("One card per turn.");
+  const u=uid?S.units[uid]:null,name=CARDS[side][cid][0];
+  if((NEED_OWN.includes(cid)||cid==="fireship")&&!u)throw Error(cid==="fireship"?"Tap a Spanish ship on the chart first.":"Select one of your ships first.");
+  if(NEED_OWN.includes(cid)&&u.side!==side)throw Error("Choose one of your own ships.");
+  if(cid==="pilots"){if(u.moved||u.done)throw Error("That ship has already moved.");u.bonus=2;u.freewind=true}
+  else if(cid==="powder")u.shot+=3;else if(cid==="carpenters")u.hulls=Math.min(u.max,u.hulls+2);else if(cid==="queen")u.shot=u.maxshot;
+  else if(["grapple","culverin","gauge"].includes(cid))S.flags[cid]=side;else if(cid==="hold")S.flags.hold=true;
+  else if(cid==="prayer"){S.wind=(S.wind+pick([1,5,0]))%6}
+  else if(cid==="flyboats")S.barges=Math.max(0,S.barges-1);else if(cid==="spy")S.flags.spy_spain=true;
+  else if(cid==="fireship"){if(u.side!=="spain")throw Error("Target a Spanish ship.");if(!Object.values(S.units).some(e=>e.side==="england"&&hdist(e.hex,u.hex)<=2))throw Error("An English ship must be within 2 hexes of the target.");fireships(u)}
+  S.hands[side].splice(S.hands[side].indexOf(cid),1);S.cardPlayed=true;
+  say(`🂠 ${ROLES[S.turn].split(" (")[0]} plays “${name}”${u?" on "+u.name:""}.`,"event");emit("card",{name,side});checkEnd()}
+function fireships(t){const hit=[t,...neighbours(t.hex).map(([,n])=>unitAt(n)).filter(v=>v&&v.side==="spain")];emit("fireship",{hex:t.hex});
+  for(const u of hit){if(!S.units[u.id])continue;u.scattered="spain";
+    for(let i=0;i<2;i++){const[q,r]=qr(u.hex),[dq,dr]=DIRS[S.wind],nk=key(q+dq,r+dr);if(!HX[nk]){damage(u,1,"running aground");break}if(unitAt(nk))break;u.hex=nk}
+    if(S.units[u.id]&&D6()>=5)damage(u,1,"fire")}
+  say("🔥 Fireships drift down on the Armada! Squadrons cut their cables and scatter.","danger")}
+function parmaAction(a,uid){
+  if(a==="barges"){S.barges=Math.min(MAX_BARGES,S.barges+1);say(`Parma drives his shipwrights on: ${S.barges} barges ready.`,"good")}
+  else if(a==="powder"){const u=S.units[uid];if(!u||u.side!=="spain"||hdist(u.hex,MAP.rendezvous)>3)throw Error("Choose a Spanish ship within 3 hexes of Dunkirk.");u.shot+=2;say(`Parma sends powder and shot out to ${u.name} (+2 shot).`,"good")}
+  else if(a==="scout"){S.flags.scout=S.round;say("Parma's agents report on the English fleet: Spain may see England's cards this round.","good")}
+  endTurn()}
+function checkEnd(){if(S.phase!=="playing")return;
+  if(hulls("spain")<=BREAK_SPAIN)finish("england",`The Armada is broken: only ${hulls("spain")} hull points remain. Medina Sidonia orders the retreat north around Scotland.`);
+  else if(hulls("england")<=BREAK_ENGLAND)finish("spain","The English fleet is shattered. Nothing stands between Parma and the Thames!")}
+function finish(w,reason){S.phase="over";S.result={winner:w,reason};say("🏆 "+reason,"event");emit("end",{winner:w})}
+
+// =============================================================== computer opponent
+const SKILL={easy:.45,normal:.8,hard:1};
+let aiBusy=false;
+function aiPickCard(side,skill){
+  if(S.cardPlayed||!S.hands[side].length||Math.random()>skill)return;
+  const mine=Object.values(S.units).filter(u=>u.side===side),enemy=Object.values(S.units).filter(u=>u.side!==side);
+  for(const c of shuffle(S.hands[side])){try{
+    if(side==="spain"){
+      if(c==="hold"&&enemy.some(e=>mine.some(m=>hdist(e.hex,m.hex)<=3)))return playCard(c);
+      if(c==="prayer"&&[2,3,4].includes(S.wind))return playCard(c);
+      if(c==="carpenters"){const d=mine.filter(u=>u.max-u.hulls>=2);if(d.length)return playCard(c,d[0].id)}
+      if(c==="powder"){const d=mine.filter(u=>u.guns&&u.shot<=1);if(d.length)return playCard(c,d[0].id)}
+      if(c==="pilots"){const d=mine.filter(u=>!u.moved).sort((a,b)=>hdist(b.hex,MAP.rendezvous)-hdist(a.hex,MAP.rendezvous));if(d.length&&[2,3,4].includes(S.wind))return playCard(c,d[0].id)}
+      if(c==="grapple"&&mine.some(m=>enemy.some(e=>hdist(m.hex,e.hex)<=2)))return playCard(c);
+    }else{
+      if(c==="fireship"){const t=enemy.filter(s=>mine.some(e=>hdist(e.hex,s.hex)<=2)).map(s=>({s,n:1+neighbours(s.hex).filter(([,k])=>{const v=unitAt(k);return v&&v.side==="spain"}).length}))
+        .sort((a,b)=>b.n-a.n);if(t.length&&(t[0].n>=3||zoneHulls()>=8||hdist(t[0].s.hex,MAP.rendezvous)<=5))return playCard(c,t[0].s.id)}
+      if(c==="flyboats"&&S.barges>=2)return playCard(c);
+      if(c==="queen"){const d=mine.filter(u=>u.shot<=1);if(d.length)return playCard(c,d[0].id)}
+      if((c==="culverin"||c==="gauge")&&mine.some(m=>enemy.some(e=>hdist(m.hex,e.hex)<=3)))return playCard(c);
+      if(c==="spy"&&Math.random()<.3)return playCard(c);
+    }}catch(e){}}
+}
+function spanishScore(u,k){if(EXITS.has(k))return 999;const d=hdist(k,MAP.rendezvous);
+  let adj=0;for(const[,n]of neighbours(k)){const v=unitAt(n);if(v&&v.side==="spain"&&v.id!==u.id)adj++}
+  const near=Object.values(S.units).filter(e=>e.side==="england"&&hdist(e.hex,k)<=2).length;
+  return d-0.4*Math.min(adj,2)+near*(u.hulls<=3?0.6:0.2)}
+function englishScore(u,k){
+  const sp=Object.values(S.units).filter(s=>s.side==="spain");if(!sp.length)return 0;
+  const urgent=zoneHulls()>=8;let best=-99;
+  for(const t of sp){const d=hdist(k,t.hex);let v=-Math.abs(d-2)*2;
+    if(d<=2){v+=2+(inFormation(t)?0:2)+(t.hulls<=3?1.5:0)+(hdist(t.hex,MAP.rendezvous)<=6?2:0)+(gaugeFrom(k,t.hex)?2:0)}
+    if(d<=1)v-=urgent?1:4;best=Math.max(best,v)}
+  return best}
+async function aiTurn(){
+  if(aiBusy||!S||S.phase!=="playing")return;aiBusy=true;const role=S.turn,skill=SKILL[S.cfg.ai]||.8;
+  try{
+    UI.render();await sleep(900);
+    if(role==="parma"){parmaAction("barges");return}
+    const side=sideOf(role);aiPickCard(side,skill);UI.render();
+    const units=()=>Object.values(S.units).filter(u=>controller(u)===role);
+    const order=units().sort((a,b)=>side==="spain"?hdist(a.hex,MAP.rendezvous)-hdist(b.hex,MAP.rendezvous):a.id<b.id?-1:1);
+    for(const u0 of order){if(S.phase!=="playing")break;const u=S.units[u0.id];if(!u||u.done)continue;
+      const r=reach(u),opts=Object.keys(r).concat([u.hex]);let target=u.hex;
+      if(side==="spain"){opts.sort((a,b)=>spanishScore(u,a)-spanishScore(u,b));target=Math.random()<skill?opts[0]:pick(opts.slice(0,4))}
+      else if(u.shot<=1){const port=[...PORTS].sort((a,b)=>hdist(a,u.hex)-hdist(b,u.hex))[0];opts.sort((a,b)=>hdist(a,port)-hdist(b,port));target=opts[0]}
+      else{opts.sort((a,b)=>englishScore(u,b)-englishScore(u,a));target=Math.random()<skill?opts[0]:pick(opts.slice(0,4))}
+      if(target!==u.hex){move(u.id,target);UI.render();await sleep(650)}
+      if(!S.units[u.id]||S.phase!=="playing")continue;
+      let at=attackOptions(S.units[u.id]);if(side==="england")at=at.filter(a=>a.kind==="gun"||zoneHulls()>=10);
+      at=at.map(a=>({a,v:a.expected*(S.units[a.target].hulls<=a.expected+1?1.4:1)-(a.ret?a.ret.expected:0)*(skill>.9?1.2:.8)})).sort((x,y)=>y.v-x.v);
+      if(at.length&&(at[0].v>0||at[0].a.expected>=1)){attack(u.id,at[0].a.target,at[0].a.kind);UI.render();await sleep(1500)}
+    }
+    if(S.phase==="playing")endTurn();
+  }finally{aiBusy=false;save();UI.render();UI.advance()}
+}
+
+// =============================================================== drawing
+const NS="http://www.w3.org/2000/svg";
+const hexPath=(x,y,R)=>{let d="";for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-30);d+=(i?"L":"M")+(x+R*Math.cos(a)).toFixed(1)+" "+(y+R*Math.sin(a)).toFixed(1)}return d+"Z"};
+const SHIP_DEFS=`<linearGradient id="seaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c6d8f"/><stop offset="1" stop-color="#1d5675"/></linearGradient>
+<pattern id="landP" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="7" height="7" fill="#ead9b0"/><line x1="0" y1="0" x2="0" y2="7" stroke="#dfca98" stroke-width="1.4"/></pattern>
+<filter id="dsh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.4" flood-opacity=".45"/></filter>
+<g id="shipS"><path d="M-14 3Q0 11 15 3L17-3H11L9 1H-8L-11-5H-17Z" fill="#6b3e1c" stroke="#3b200b" stroke-width=".8"/><path d="M-12 2H13" stroke="#e2b23b" stroke-width="1.2"/><path d="M-6 1V-18M3 1V-21M10 1V-13" stroke="#3b200b" stroke-width="1.2"/><path d="M-11-16Q-6-14-1-16V-6Q-6-4-11-6Z" fill="#f7f1e3" stroke="#a89f8c" stroke-width=".5"/><path d="M-2-19Q3-17 8-19V-7Q3-5-2-7Z" fill="#f7f1e3" stroke="#a89f8c" stroke-width=".5"/><path d="M0-17L6-8M6-17L0-8" stroke="#c0172f" stroke-width="1.6"/><path d="M-10-15L-2-7M-2-15L-10-7" stroke="#c0172f" stroke-width="1.4"/><path d="M3-21l6 1.5-6 1.5Z" fill="#e2b23b"/></g>
+<g id="shipE"><path d="M-15 2Q0 9 16 1L18-2H-17Z" fill="#3e2a17" stroke="#1c1209" stroke-width=".8"/><path d="M-14 1H15" stroke="#2f7a46" stroke-width="1.2"/><path d="M-7 0V-17M3 0V-22M11 0V-12" stroke="#1c1209" stroke-width="1.2"/><path d="M-12-15Q-7-13-2-15V-5Q-7-3-12-5Z" fill="#fff" stroke="#999" stroke-width=".5"/><path d="M-2-20Q3-18 8-20V-6Q3-4-2-6Z" fill="#fff" stroke="#999" stroke-width=".5"/><path d="M3-19V-7M-1.5-13H7.5" stroke="#c8102e" stroke-width="1.8"/><path d="M-7-14V-6M-10.5-10H-3.5" stroke="#c8102e" stroke-width="1.5"/><path d="M3-22l7 1.2-7 1.6Z" fill="#2f7a46"/></g>
+<g id="galleass"><path d="M-17 1Q0 8 17 1L18-3H-18Z" fill="#6b3e1c" stroke="#3b200b" stroke-width=".8"/><path d="M-13 3l-3 6M-8 4l-2 6M-3 4l-1 6M2 4l0 6M7 4l1 6M12 3l2 6" stroke="#3b200b" stroke-width="1"/><path d="M-2-3L-6-21L12-6Z" fill="#f7f1e3" stroke="#a89f8c" stroke-width=".5"/><path d="M1-17L5-9M5-17L1-9" stroke="#c0172f" stroke-width="1.4"/><path d="M-6-21L-2-3" stroke="#3b200b" stroke-width="1.2"/></g>
+<g id="hulk"><path d="M-14 3Q0 12 14 3L15-4H-15Z" fill="#7a5530" stroke="#3b200b" stroke-width=".8"/><path d="M-3 1V-17M6 1V-12" stroke="#3b200b" stroke-width="1.2"/><path d="M-8-15Q-3-13 2-15V-5Q-3-3-8-5Z" fill="#e9dfc9" stroke="#a89f8c" stroke-width=".5"/><path d="M3-10Q6-9 9-10V-4Q6-3 3-4Z" fill="#e9dfc9"/></g>
+<g id="flame"><path d="M0 0C-6-4-4-10 0-16C1-10 6-8 4-3C6-6 7-9 6-12C10-6 8 0 0 0Z" fill="#ff7a1a"/><path d="M0-1C-3-3-2-7 0-10C1-6 3-5 2-2Z" fill="#ffe066"/></g>`;
+function drawBase(){
+  const hexD=MAP.hexes.map(h=>hexPath(h[3],h[4],MAP.R)).join(""),zoneD=MAP.zone.map(k=>hexPath(HX[k].x,HX[k].y,MAP.R)).join(""),exitD=MAP.exits.map(k=>hexPath(HX[k].x,HX[k].y,MAP.R)).join("");
+  const ports=Object.values(MAP.port_hex).map(k=>{const h=HX[k];return `<g transform="translate(${h.x},${h.y})"><circle r="7.5" fill="#fff" stroke="#1d4e6b" stroke-width="1.5"/><path d="M0-4.5V4M-3.5 1.5Q0 6 3.5 1.5M-2.2-2.5H2.2" stroke="#1d4e6b" stroke-width="1.4" fill="none"/></g>`}).join("");
+  const places=MAP.places.map(p=>{const st=p.kind==="region"?`font-size="20" letter-spacing="6" fill="#9b8459" font-weight="700"`:p.kind==="sea"?`font-size="15" fill="#cfe6f2" font-style="italic" letter-spacing="1.5"`:`font-size="11.5" fill="#3b2a14" font-weight="${p.kind==="town"?600:800}"`;
+    return `<text x="${p.x}" y="${p.y}" text-anchor="middle" font-family="Cinzel,Georgia,serif" ${st}>${esc(p.name)}</text>`}).join("");
+  const rv=HX[MAP.rendezvous],L=MAP.land;
+  $("#svg").innerHTML=`<defs>${SHIP_DEFS}</defs><rect x="-600" y="-600" width="2200" height="1800" fill="#1d5675"/><rect width="1000" height="580" fill="url(#seaG)"/>
+   <g fill="none" stroke="#8fc3dc" stroke-width=".8" opacity=".35">${Array.from({length:70},(_,i)=>`<path d="M${(i*149)%990} ${(i*83)%570}q4-3 8 0t8 0"/>`).join("")}</g>
+   <path d="${hexD}" fill="none" stroke="#a9d3e6" stroke-opacity=".22" stroke-width=".8"/><path d="${zoneD}" fill="#e2b23b" fill-opacity=".22" stroke="#e2b23b" stroke-opacity=".6"/><path d="${exitD}" fill="#fff" fill-opacity=".1"/>
+   <g stroke="#7d6232" stroke-width="5" stroke-linejoin="round" opacity=".35" fill="none"><path d="${L.england}"/><path d="${L.france}"/>${L.islands.map(p=>`<path d="${p}"/>`).join("")}</g>
+   <g fill="url(#landP)" stroke="#6e5126" stroke-width="1.3" stroke-linejoin="round"><path d="${L.england}"/><path d="${L.france}"/>${L.islands.map(p=>`<path d="${p}"/>`).join("")}</g>
+   ${places}${ports}<g transform="translate(${rv.x},${rv.y-30})"><rect x="-44" y="-11" width="88" height="16" rx="8" fill="#e2b23b"/><text y="1" text-anchor="middle" font-size="10" font-weight="800" fill="#3b2a14" font-family="Source Sans 3,system-ui">INVASION ZONE</text></g>
+   <text x="905" y="62" text-anchor="middle" font-size="10" fill="#e9f5fb" font-family="Source Sans 3,system-ui">↑ the way home, round Scotland</text>
+   <g id="hl"></g><g id="units"></g><g id="fxl"></g>`;
+}
+function windRose(w,size){const a=-60*w;return `<svg viewBox="-50 -50 100 100" width="${size}" height="${size}" style="flex:none" aria-label="Wind blowing towards the ${DIRNAME[w]}"><circle r="46" fill="#fbf6ea" stroke="#8a6a35" stroke-width="2"/><circle r="38" fill="none" stroke="#d9c49a"/>
+  ${["E","NE","NW","W","SW","SE"].map((n,i)=>{const r=-60*i*Math.PI/180;return `<text x="${(32*Math.cos(r)).toFixed(1)}" y="${(32*Math.sin(r)+3.5).toFixed(1)}" font-size="9" text-anchor="middle" fill="#8a6a35">${n}</text>`}).join("")}
+  <g transform="rotate(${a})"><path d="M-30 0H22" stroke="#1d4e6b" stroke-width="5" stroke-linecap="round"/><path d="M30 0L16-10V10Z" fill="#1d4e6b"/><path d="M-30 0l-6-7M-30 0l-6 7M-22 0l-6-7M-22 0l-6 7" stroke="#1d4e6b" stroke-width="2.4"/></g></svg>`}
+const sym=u=>u.side==="england"?"shipE":u.special==="oars"?"galleass":u.special==="supply"?"hulk":"shipS";
+function unitSVG(u,x,y,o){const col=u.side==="england"?"#c8102e":"#e2b23b";
+  const pips=Array.from({length:u.max},(_,i)=>`<rect x="${-u.max*2.6+i*5.2}" y="13" width="4.2" height="4.2" rx="1" fill="${i<u.hulls?col:"#55473a"}" stroke="#1b1410" stroke-width=".5"/>`).join("");
+  return `<g data-u="${u.id}" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"${o.dim?` opacity=".55"`:""}>${inFormation(u)?`<circle r="17" fill="none" stroke="#e2b23b" stroke-width="2" stroke-dasharray="3 2"/>`:""}${o.sel?`<circle r="19.5" fill="none" stroke="#fff" stroke-width="3"/>`:""}
+   <circle r="14.5" fill="${u.side==="england"?"#fbe9ea":"#fff6dc"}" stroke="${col}" stroke-width="2" filter="url(#dsh)"/><use href="#${sym(u)}" transform="translate(0,3) scale(.62)"/>${pips}
+   ${u.scattered?`<text y="-17" text-anchor="middle" font-size="10">🔥</text>`:""}${o.label?`<text y="29" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" stroke="#0d2c3d" stroke-width="3" paint-order="stroke">${esc(SHORT[u.id])}</text>`:""}</g>`}
+function tween(dur,step,done){if(RM){step(1);done&&done();return}const t0=performance.now();const f=n=>{const k=Math.min(1,(n-t0)/dur);step(k);k<1?requestAnimationFrame(f):done&&done()};requestAnimationFrame(f)}
+
+// =============================================================== interface
+let sel=null,enemy=null,dest=null,vb={x:0,y:0,w:1000,h:580},disp={},ackTurn="",autoFit=true;
+const humans=()=>S?Object.entries(S.players).filter(([,p])=>p&&p.human).map(([r])=>r):[];
+const isHuman=r=>!!(S.players[r]&&S.players[r].human);
+const turnKey=()=>S.round+"-"+S.turnI;
+const viewerRole=()=>{const h=humans();if(S.phase==="playing"&&isHuman(S.turn)&&ackTurn===turnKey())return S.turn;return h.length===1?h[0]:null};
+const save=()=>{try{localStorage.setItem("armada1588",JSON.stringify(S))}catch(e){}};
+const mineNow=()=>S.phase==="playing"&&isHuman(S.turn)&&ackTurn===turnKey()&&!aiBusy;
+
+function setVB(){$("#svg").setAttribute("viewBox",`${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`)}
+function aspect(){const c=$("#chart");return c.clientHeight/Math.max(1,c.clientWidth)}
+function focus(pts,minW){if(!pts.length)return;const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),asp=aspect();
+  let w=Math.max(minW,Math.max(...xs)-Math.min(...xs)+140);let h=w*asp;const need=Math.max(...ys)-Math.min(...ys)+120;if(need>h){h=need;w=h/asp}
+  w=Math.min(w,1060);h=w*asp;vb={x:(Math.max(...xs)+Math.min(...xs))/2-w/2,y:(Math.max(...ys)+Math.min(...ys))/2-h/2,w,h};setVB()}
+function fitAll(){const asp=aspect();let w=1000,h=w*asp;if(h<580){h=580;w=h/asp}vb={x:500-w/2,y:290-h/2,w,h};setVB()}
+function fitMine(){const r=viewerRole()||S.turn;const pts=Object.values(S.units).filter(u=>sideOf(r)===u.side&&(r==="parma"||controller(u)===r)).map(u=>HX[u.hex]);
+  if(innerWidth>=900||!pts.length)fitAll();else focus(pts,340)}
+function zoom(f){const cx=vb.x+vb.w/2,cy=vb.y+vb.h/2,asp=vb.h/vb.w;vb.w=Math.max(170,Math.min(1600,vb.w*f));vb.h=vb.w*asp;vb.x=cx-vb.w/2;vb.y=cy-vb.h/2;setVB()}
+$("#zin").onclick=()=>zoom(.7);$("#zout").onclick=()=>zoom(1.4);$("#zfit").onclick=()=>fitMine();
+let drag=null;const svg=$("#svg");
+svg.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y,m:false};svg.setPointerCapture(e.pointerId)});
+svg.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>8)drag.m=true;if(!drag.m)return;const s=vb.w/svg.clientWidth;vb.x=drag.vx-dx*s;vb.y=drag.vy-dy*s;setVB()});
+svg.addEventListener("pointerup",e=>{const d=drag;drag=null;if(d&&!d.m)tap(e)});
+svg.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY>0?1.15:.87)},{passive:false});
+function tap(e){if(!S||!mineNow())return;const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const pt=p.matrixTransform(svg.getScreenCTM().inverse());
+  let best=null,bd=1e9;for(const k in HX){const h=HX[k],d=(h.x-pt.x)**2+(h.y-pt.y)**2;if(d<bd){bd=d;best=k}}if(bd>MAP.R*MAP.R)return;
+  const u=unitAt(best);
+  if(u){if((controller(u)===S.turn)||(S.turn==="parma"&&u.side==="spain")){sel=u.id;enemy=null;dest=null}else if(u.side!==sideOf(S.turn)){enemy=u.id;dest=null}}
+  else if(sel&&S.units[sel]&&!S.units[sel].moved&&!S.units[sel].done&&S.turn!=="parma"&&reach(S.units[sel])[best]!==undefined)dest=best;else dest=null;
+  UI.render()}
+
+function renderChart(){
+  const my=mineNow(),selU=sel&&S.units[sel];let hl="";
+  if(my&&selU&&S.turn!=="parma"&&!selU.moved&&!selU.done&&controller(selU)===S.turn){for(const[k,c]of Object.entries(reach(selU))){const h=HX[k];hl+=`<path d="${hexPath(h.x,h.y,MAP.R-1)}" fill="#7ee08a" fill-opacity="${k===dest?.75:.32}" stroke="#2c8a3a" stroke-width="${k===dest?2.5:1}"/><text x="${h.x}" y="${h.y+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#0f3d17">${c}</text>`}}
+  if(my&&selU&&controller(selU)===S.turn)for(const a of attackOptions(selU)){const t=S.units[a.target];if(t){const h=HX[t.hex];hl+=`<circle cx="${h.x}" cy="${h.y}" r="19" fill="none" stroke="#ff3b3b" stroke-width="3" ${a.kind==="board"?'stroke-dasharray="2 3"':""}/>`}}
+  if(enemy&&S.units[enemy]){const h=HX[S.units[enemy].hex];hl+=`<circle cx="${h.x}" cy="${h.y}" r="22" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="4 3"/>`}
+  $("#hl").innerHTML=hl;
+  const ids=new Set(Object.keys(S.units));for(const id in disp)if(!ids.has(id))delete disp[id];
+  const label=vb.w<640||innerWidth>=1200;
+  $("#units").innerHTML=Object.values(S.units).map(u=>{const h=HX[u.hex];if(!disp[u.id])disp[u.id]={x:h.x,y:h.y,tx:h.x,ty:h.y};const d=disp[u.id];
+    if(d.tx!==h.x||d.ty!==h.y){const fx=d.x,fy=d.y;d.tx=h.x;d.ty=h.y;tween(800,k=>{const e=k<.5?2*k*k:1-(-2*k+2)**2/2;d.x=fx+(h.x-fx)*e;d.y=fy+(h.y-fy)*e;const el=document.querySelector(`[data-u="${u.id}"]`);if(el)el.setAttribute("transform",`translate(${d.x},${d.y})`)})}
+    return unitSVG(u,d.x,d.y,{sel:u.id===sel,label,dim:u.done&&controller(u)===S.turn})}).join("");
+  $("#confirm").innerHTML=my&&dest&&selU?`<button id="sail">Sail here (${reach(selU)[dest]} move)</button><button class="alt" id="nosail">Cancel</button>`:"";
+}
+
+function attackCard(a){const t=S.units[a.target];return `<div class="atk"><div class="r"><div><b>${a.kind==="gun"?"Gunnery":"Board"}: ${esc(SHORT[t.id])}</b><div class="help">${a.dice} dice, hit on ${a.need}+${a.gauge?" · weather gauge ✓":""}${a.formation?" · target in crescent":""}${a.range===2?" · long range":""}<br>
+  Expect about ${a.expected} hits. ${a.ret?`They reply with ${a.ret.dice} dice on ${a.ret.need}+ (about ${a.ret.expected} hits).`:"They can't reply."}</div></div>
+  <div style="text-align:right"><div class="pct">${Math.round(a.chance*100)}%</div><div class="help">at least 1 hit</div></div></div>
+  <button style="width:100%;margin-top:6px" data-atk="${a.target}" data-kind="${a.kind}">${a.kind==="gun"?"Open fire!":"Grapple and board!"}</button></div>`}
+
+function renderSide(){
+  const my=mineNow(),role=S.turn,vr=viewerRole(),col=sideOf(role)==="spain"?"#a37c14":"#c8102e";
+  document.documentElement.style.setProperty("--team",my?col:"#1d4e6b");
+  let h="";
+  if(S.phase==="playing"){const p=S.players[role];
+    h+=`<div class="turn" style="background:${col}">${esc(ROLES[role])}<small>${p.human?esc(p.name)+(my?": your turn":" to move"):"The computer is thinking…"}</small></div>`}
+  if(my&&role==="parma"){const s=sel&&S.units[sel];
+    h+=`<div class="card"><h3>Parma's orders</h3><p class="help">Barges ready: <b>${S.barges}</b> (${INV_BARGES} needed). Choose one order:</p>
+     <button style="width:100%;margin:4px 0" data-parma="barges">Drive the shipwrights: +1 barge</button>
+     <button style="width:100%;margin:4px 0" data-parma="powder" ${s&&s.side==="spain"?"":"disabled"}>Send powder: +2 shot to ${s?esc(SHORT[s.id]):"(tap a Spanish ship within 3 hexes of Dunkirk)"}</button>
+     <button style="width:100%;margin:4px 0" data-parma="scout">Send agents: see England's cards this round</button></div>`}
+  if(my&&role!=="parma"){const u=sel&&S.units[sel];
+    if(u&&controller(u)===role){const at=attackOptions(u);
+      h+=`<div class="card"><h3>${esc(u.name)}</h3><div class="stat"><span>Hulls <b>${u.hulls}/${u.max}</b></span><span>Shot <b>${u.shot}</b></span><span>Guns <b>${u.guns}</b></span><span>Soldiers <b>${u.soldiers}</b></span><span>Move <b>${mp(u)}</b></span>${inFormation(u)?"<span>🌙 in crescent</span>":""}${u.scattered?"<span>🔥 scattered</span>":""}</div>
+       <p class="help" style="margin:6px 0 0">${u.done?"Finished for this turn.":u.moved?"Has sailed. It can still attack.":"Tap a green hex to sail (the numbers show the cost), or attack from here."}</p>
+       ${at.length?at.map(attackCard).join(""):(!u.done?`<p class="help">No enemy in range. English guns reach 2 hexes, Spanish guns 1, boarding 1.</p>`:"")}</div>`}
+    else h+=`<div class="card"><h3>Your turn</h3><p class="help">Tap one of your ships on the chart (or below) to give it orders. Each ship can sail once and attack once.</p></div>`;
+    const own=Object.values(S.units).filter(u=>controller(u)===role);
+    h+=`<div class="card"><h3>Your ships</h3><div class="chips">${own.map(u=>`<button class="${u.id===sel?"sel":""} ${u.done?"done":""}" data-sel="${u.id}">${esc(SHORT[u.id])} ${u.hulls}/${u.max}${u.moved?" ✓":""}${u.done?" ⚔":""}</button>`).join("")}</div></div>`;
+  }
+  if(enemy&&S.units[enemy]){const t=S.units[enemy];h+=`<div class="card"><h3>Enemy: ${esc(t.name)}</h3><div class="stat"><span>Hulls <b>${t.hulls}/${t.max}</b></span><span>Shot <b>${t.shot}</b></span><span>Guns <b>${t.guns}</b></span><span>Soldiers <b>${t.soldiers}</b></span>${inFormation(t)?"<span>🌙 in crescent</span>":""}</div></div>`}
+  // hidden cards: only for the player whose turn it is (after passing the device), or the lone human
+  if(vr&&vr!=="parma"&&S.phase==="playing"){const side=sideOf(vr),hand=S.hands[side],canPlay=my&&vr===role;
+    if(hand.length)h+=`<div class="card"><h3>Your hidden cards</h3>${hand.map(c=>{const[n,tx]=CARDS[side][c];return `<div class="cardrow"><b>${esc(n)}</b><div class="help">${esc(tx)}</div>${canPlay?`<button style="margin-top:6px;width:100%" data-card="${c}" ${S.cardPlayed?"disabled":""}>Play${NEED_OWN.includes(c)?` on ${sel&&S.units[sel]&&S.units[sel].side===side?esc(SHORT[sel]):"(select your ship first)"}`:c==="fireship"?` at ${enemy?esc(SHORT[enemy]):"(tap a Spanish ship first)"}`:""}</button>`:""}</div>`}).join("")}
+      ${canPlay?`<p class="help">${S.cardPlayed?"You've played your card for this turn.":"One card per turn."}</p>`:""}</div>`;
+    const spy=(side==="england"&&S.flags.spy_spain)||(side==="spain"&&S.flags.scout===S.round);
+    if(spy){const o=side==="spain"?"england":"spain";h+=`<div class="card"><h3>🕵 Enemy cards revealed</h3><p>${S.hands[o].map(c=>esc(CARDS[o][c][0])).join(", ")||"None"}</p></div>`}}
+  if(my&&role!=="parma"){const left=Object.values(S.units).filter(u=>controller(u)===role&&!u.moved&&!u.done).length;h+=`<button class="endbtn" id="endturn">End turn${left?` (${left} ship${left>1?"s":""} not yet moved)`:""}</button>`}
+  const vmax=S.cfg.victuals,z=zoneHulls();
+  h+=`<div class="card"><div class="windrow">${windRose(S.wind,64)}<div><b>Wind blows towards the ${DIRNAME[S.wind]}</b><div class="help">Downwind or across the wind costs 1 per hex. Close to the wind costs the English 1 and Spain 2. Straight into it costs the English 2, and Spain can't.</div></div></div>
+   ${S.event?`<p style="margin:8px 0 0;font-size:14px">⚑ <b>${esc(S.event[1])}:</b> ${esc(S.event[2])}</p>`:""}
+   <div class="track"><div class="l"><span>Armada victuals</span><b>${S.victuals} days</b></div><div class="bar"><i style="width:${Math.max(0,100*S.victuals/vmax)}%;background:${S.victuals<=3?"#c8102e":"#6b8f3a"}"></i></div></div>
+   <div class="track"><div class="l"><span>Parma's barges</span><b>${S.barges} / ${INV_BARGES} needed</b></div><div class="boxes">${[1,2,3,4,5,6].map(i=>`<i class="${i<=S.barges?"on":""} ${i===INV_BARGES?"mark":""}"></i>`).join("")}</div></div>
+   <div class="track"><div class="l"><span>Spanish strength in the invasion zone</span><b>${z} / ${INV_HULLS}</b></div><div class="bar"><i style="width:${Math.min(100,100*z/INV_HULLS)}%;background:var(--gold)"></i></div></div>
+   <div class="track"><div class="l"><span>Armada hulls (broken at ${BREAK_SPAIN})</span><b>${hulls("spain")}</b></div><div class="bar"><i style="width:${100*hulls("spain")/47}%;background:var(--gold)"></i><u style="left:${100*BREAK_SPAIN/47}%"></u></div></div>
+   <div class="track"><div class="l"><span>English hulls (shattered at ${BREAK_ENGLAND})</span><b>${hulls("england")}</b></div><div class="bar"><i style="width:${100*hulls("england")/30}%;background:var(--red)"></i><u style="left:${100*BREAK_ENGLAND/30}%"></u></div></div>
+   <p class="help" style="margin:6px 0 0">Hidden cards: Spain ${S.hands.spain.length} · England ${S.hands.england.length}</p></div>
+   <div class="card"><h3>Ship's log</h3><div class="log">${S.log.slice(-10).reverse().map(e=>`<div class="${e.kind}">${esc(e.text)}</div>`).join("")}</div></div>
+   <details class="card"><summary><b>Rules in brief</b></summary><ul class="help" style="padding-left:18px">
+   <li><b>Gunnery:</b> the English reach 2 hexes and Spain 1 (the galleasses 2). You hit on 5+, or 6 at long range. The weather gauge (attacking from upwind) makes it 1 easier, and a Spanish target in crescent formation (2 or more Spanish neighbours) makes it 1 harder. The target fires back with half its guns if you're in its range.</li>
+   <li><b>Boarding</b> (adjacent only): both sides roll their soldiers, hitting on 5+.</li>
+   <li>English ships that sail into a port (⚓) restock shot and repair 1 hull.</li>
+   <li><b>Spain wins</b> with ${INV_HULLS}+ hull points in the gold zone at the end of a day while Parma has ${INV_BARGES}+ barges, or by cutting the English fleet to ${BREAK_ENGLAND}. <b>England wins</b> by cutting the Armada to ${BREAK_SPAIN}, or when its food runs out.</li></ul></details>`;
+  $("#side").innerHTML=h;
+  $("#topr").innerHTML=S.phase!=="setup"?`<span>Day ${S.round}</span>${windRose(S.wind,34)}<button id="menu">New game</button>`:"";
+}
+
+const UI={
+  render(){if(!S||S.phase==="setup")return;renderChart();renderSide();save()},
+  advance(){
+    if(!S||S.phase!=="playing"){if(S&&S.phase==="over")setTimeout(showEnd,2200);return}
+    if(!isHuman(S.turn)){if(!aiBusy)aiTurn();return}
+    if(ackTurn!==turnKey()){
+      if(humans().length>1)return showPass();
+      ackTurn=turnKey();sel=enemy=dest=null;toast("Your turn");if(autoFit)fitMine();UI.render();
+    }
+  }
+};
+
+// actions from the side panel
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!S)return;const d=b.dataset;
+  try{
+    if(b.id==="menu"){if(b.dataset.sure){showSetup()}else{b.dataset.sure=1;b.textContent="Tap again to quit";setTimeout(()=>{if(b.isConnected){b.dataset.sure="";b.textContent="New game"}},3000)}return}
+    if(!mineNow())return;
+    if(b.id==="sail"){move(sel,dest);dest=null;UI.render();UI.advance();return}
+    if(b.id==="nosail"){dest=null;UI.render();return}
+    if(d.sel){sel=d.sel;enemy=dest=null;if(innerWidth<900){const u=S.units[sel];focus([HX[u.hex]],Math.min(vb.w,420))}UI.render();return}
+    if(d.atk){attack(sel,d.atk,d.kind);UI.render();UI.advance();return}
+    if(d.card){playCard(d.card,d.card==="fireship"?enemy:NEED_OWN.includes(d.card)?sel:null);UI.render();UI.advance();return}
+    if(d.parma){parmaAction(d.parma,sel);sel=enemy=dest=null;UI.render();UI.advance();return}
+    if(b.id==="endturn"){if(!b.dataset.sure&&/not yet moved/.test(b.textContent)){b.dataset.sure=1;b.textContent="Tap again to end your turn";return}
+      sel=enemy=dest=null;endTurn();UI.render();UI.advance();return}
+  }catch(x){toast(x.message)}});
+
+// ---------- effects
+function smoke(x,y,r,c,dur){const g=$("#fxl");if(!g)return;const e=document.createElementNS(NS,"circle");e.setAttribute("cx",x);e.setAttribute("cy",y);e.setAttribute("fill",c);g.appendChild(e);tween(dur,k=>{e.setAttribute("r",3+r*k);e.setAttribute("opacity",.85*(1-k))},()=>e.remove())}
+function banner(t,s){const b=$("#banner");b.innerHTML=esc(t)+(s?`<small>${esc(s)}</small>`:"");b.classList.add("on");clearTimeout(b.h);b.h=setTimeout(()=>b.classList.remove("on"),4200)}
+FX.on=(k,f)=>{
+  if(k==="combat"){const die=(r,need,side)=>`<div class="die ${r>=need?(side==="england"?"e":"s"):""}">${r}</div>`;const other=f.aside==="england"?"spain":"england";
+    $("#dice").innerHTML=`<h3>${esc(SHORT[f.a])} ${f.kind==="gun"?"opens fire on":"boards"} ${esc(SHORT[f.t])}</h3><div class="row">need ${f.need}+ ${f.rolls.map(r=>die(r,f.need,f.aside)).join("")} <b>${f.hits} hit${f.hits===1?"":"s"}</b></div>
+     ${f.back.length?`<div class="row">reply, need ${f.bneed}+ ${f.back.map(r=>die(r,f.bneed,other)).join("")} <b>${f.bh} hit${f.bh===1?"":"s"}</b></div>`:""}`;
+    const d=$("#dice");d.classList.add("on");clearTimeout(d.h);d.h=setTimeout(()=>d.classList.remove("on"),3200);
+    const A=HX[f.ahex],T=HX[f.thex];if(!A||!T||RM)return;
+    for(let i=0;i<4;i++)setTimeout(()=>{smoke(A.x+(T.x-A.x)*.2,A.y+(T.y-A.y)*.2,15,"#eee",1000);const b=document.createElementNS(NS,"circle");b.setAttribute("r",2.4);b.setAttribute("fill","#111");$("#fxl").appendChild(b);
+      tween(400,q=>{b.setAttribute("cx",A.x+(T.x-A.x)*q);b.setAttribute("cy",A.y+(T.y-A.y)*q-48*q*(1-q))},()=>{b.remove();if(f.hits)smoke(T.x,T.y,10,"#ffb347",300)})},i*150)}
+  else if(k==="sunk"){const h=HX[f.hex];if(h)for(let i=0;i<6;i++)setTimeout(()=>smoke(h.x+Math.random()*16-8,h.y+Math.random()*10-5,14,i%2?"#7fb6d0":"#555",1200),i*150)}
+  else if(k==="fireship"){const h=HX[f.hex];banner("Fireships!","Burning ships drift down on the Armada");if(!h||RM)return;const a=-60*S.wind*Math.PI/180;
+    for(let i=0;i<4;i++){const u=document.createElementNS(NS,"use");u.setAttribute("href","#flame");$("#fxl").appendChild(u);const ox=Math.random()*24-12,oy=Math.random()*16-8;
+      tween(2400,q=>{u.setAttribute("transform",`translate(${h.x+ox-Math.cos(a)*30*(1-q)},${h.y+oy-Math.sin(a)*30*(1-q)})`);u.setAttribute("opacity",q>.8?(1-q)*5:1)},()=>u.remove())}}
+  else if(k==="event")banner("⚑ "+f.title,f.text);
+  else if(k==="card")banner(`${f.side==="spain"?"Spain":"England"} plays “${f.name}”`);
+};
+
+// ---------- overlays: setup, pass the device, end
+const ov=$("#ov"),sheet=$("#sheet");
+let setupCfg={mode:"vs-spain",ai:"normal",victuals:16,names:{spain:"",england:"",parma:"",drake:""}};
+const MODES={"vs-spain":["Play Spain v the computer","You command the Armada."],"vs-england":["Play England v the computer","You command the English fleet."],
+  "hot2":["2 players, pass the device","Spain v England on one phone or PC."],"hot3p":["3 players: add Parma","A third player runs Spain's army in Flanders."],
+  "hot3d":["3 players: add Drake","A third player takes half the English fleet."],"hot4":["4 players","Spain and Parma v Howard and Drake."]};
+function showSetup(){
+  let saved=null;try{saved=JSON.parse(localStorage.getItem("armada1588")||"null")}catch(e){}
+  const m=setupCfg.mode,ai=m.startsWith("vs"),roles=m==="vs-spain"?["spain"]:m==="vs-england"?["england"]:m==="hot2"?["spain","england"]:m==="hot3p"?["spain","england","parma"]:m==="hot3d"?["spain","england","drake"]:["spain","england","parma","drake"];
+  sheet.innerHTML=`<h2>Armada 1588</h2><p>The Spanish Armada must fight its way up the Channel, hold the sea off Dunkirk, and give Parma time to load his barges and invade England. The English fleet must stop it. Knowing the history won't help: the wind, the events and both sides' cards are different every game, and every odd is shown before you commit.</p>
+   ${saved&&saved.phase==="playing"?`<p><button id="resume" style="width:100%">Resume the game in progress (Day ${saved.round})</button></p>`:""}
+   <div class="modes">${Object.entries(MODES).map(([k,[t,s]])=>`<button class="${k===m?"sel":""}" data-mode="${k}"><b>${t}</b><small>${s}</small></button>`).join("")}</div>
+   <div class="fields">${roles.map(r=>`<label>${esc(ROLES[r])}<input data-name="${r}" maxlength="16" placeholder="${ai?"Your name":"Player name"}" value="${esc(setupCfg.names[r])}"></label>`).join("")}
+    ${ai?`<label>Computer strength<select id="ai"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>`:""}
+    <label>Armada victuals<select id="vict"><option value="12">12 days (hard for Spain)</option><option value="16">16 days (standard)</option><option value="20">20 days (easier for Spain)</option></select></label></div>
+   <p style="margin-top:14px"><button id="go" style="width:100%;font-size:18px;min-height:54px">Weigh anchor</button></p>
+   ${m==="vs-england"?`<p class="help">Playing the Armada is hard for the computer, so at Normal it gets 2 extra days of food, and at Hard 4 extra days plus a head start on Parma's barges.</p>`:""}
+   <p class="help">${ai?"":"Pass-and-play: before each turn the game asks you to hand the device to the next player, so the other side's cards stay hidden. "}Games are saved in this browser automatically.</p>`;
+  if($("#ai"))$("#ai").value=setupCfg.ai;$("#vict").value=String(setupCfg.victuals);
+  ov.hidden=false;
+  sheet.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{keep();setupCfg.mode=b.dataset.mode;showSetup()});
+  function keep(){sheet.querySelectorAll("[data-name]").forEach(i=>setupCfg.names[i.dataset.name]=i.value.trim());if($("#ai"))setupCfg.ai=$("#ai").value;setupCfg.victuals=+$("#vict").value}
+  if($("#resume"))$("#resume").onclick=()=>{S=saved;ov.hidden=true;start()};
+  $("#go").onclick=()=>{keep();const players={spain:null,england:null,parma:null,drake:null};
+    for(const r of["spain","england"])players[r]=roles.includes(r)?{human:true,name:setupCfg.names[r]||(r==="spain"?"Spain":"England")}:{human:false,name:"Computer"};
+    for(const r of["parma","drake"])if(roles.includes(r))players[r]={human:true,name:setupCfg.names[r]||(r==="parma"?"Parma":"Drake")};
+    disp={};sel=enemy=dest=null;ackTurn="";newGame({players,ai:setupCfg.ai,victuals:setupCfg.victuals});ov.hidden=true;start()};
+}
+function showPass(){const p=S.players[S.turn];
+  sheet.innerHTML=`<div style="text-align:center"><p class="help">Day ${S.round} · ${esc(ROLES[S.turn])}</p><h2>Pass the device to ${esc(p.name)}</h2><p>Everyone else, look away. ${esc(p.name)}'s hidden cards will be shown.</p>
+   <button class="seal" id="ready" aria-label="I'm ready">${esc((p.name[0]||"?").toUpperCase())}</button><p class="help">Tap the seal when you're ready.</p></div>`;
+  ov.hidden=false;$("#ready").onclick=()=>{ov.hidden=true;ackTurn=turnKey();sel=enemy=dest=null;fitMine();UI.render()};
+  $("#side").innerHTML=`<div class="card"><h3>Waiting for ${esc(p.name)}</h3></div>`;$("#hl").innerHTML="";
+}
+function showEnd(){if(!S||S.phase!=="over")return;const r=S.result,sp=r.winner==="spain",hs=humans();
+  const you=hs.length===1?(sideOf(hs[0])===r.winner?"Victory!":"Defeat"):(sp?"Spain triumphs!":"England is saved!");
+  sheet.innerHTML=`<h2 style="color:${sp?"#a37c14":"#c8102e"}">${you}</h2><p style="font-size:18px">${esc(r.reason)}</p>
+   <p class="help">Day ${S.round} · Armada hulls ${hulls("spain")} · English hulls ${hulls("england")} · Parma's barges ${S.barges} · food left ${Math.max(0,S.victuals)} days</p>
+   <h3 style="margin-top:14px">What really happened in 1588</h3>
+   <p>The Armada of about 130 ships was sighted off the Lizard on 29 July and fought running battles off Plymouth, Portland and the Isle of Wight. Its crescent formation held, but English long-range gunnery could not break it.</p>
+   <p>It anchored off Calais on 6 August, but Parma's barges were not ready and Dutch flyboats blockaded the coast. English fireships on the night of 7–8 August scattered the fleet, and the battle of Gravelines followed. Driven into the North Sea, the Armada sailed home round Scotland and Ireland, where storms wrecked many more ships.</p>
+   <p class="help">Your game used shuffled winds, events and cards, so it could go differently every time.</p>
+   <p><button id="again" style="width:100%">Play again</button></p>`;
+  ov.hidden=false;$("#again").onclick=()=>{try{localStorage.removeItem("armada1588")}catch(e){}showSetup()}}
+
+function start(){drawBase();disp={};fitAll();if(innerWidth<900)fitMine();UI.render();UI.advance()}
+addEventListener("resize",()=>{if(S&&S.phase!=="setup"){innerWidth>=900?fitAll():setVB()}});
+drawBase();fitAll();showSetup();
+window.__armada={get S(){return S},UI,aiTurn,newGame:c=>{newGame(c);start()},hulls};
+}
+</script>
+</body>
+</html>
